@@ -1,0 +1,6 @@
+{
+  "name": "Valkyrie Ballistics",
+  "description": "A modern 60 FPS destructible-terrain tactical artillery game featuring customizable AI squad heroines, comical voice acting, real-time online multiplayer, and global seasonal leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

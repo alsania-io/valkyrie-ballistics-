@@ -1,0 +1,367 @@
+import { MAP_BY_ID, WATER_LEVEL, WORLD_HEIGHT, WORLD_WIDTH } from '../shared/catalog';
+import type { MapId } from '../shared/types';
+
+export function createSeededRng(seed: number): () => number {
+  let s = (seed >>> 0) || 1337;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class DestructibleTerrain {
+  public readonly width = WORLD_WIDTH;
+  public readonly height = WORLD_HEIGHT;
+  public readonly mask: Uint8Array;
+  public readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  public mapId: MapId = 'skyport';
+
+  constructor() {
+    this.mask = new Uint8Array(this.width * this.height);
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.width;
+    this.canvas.height = this.height;
+    const ctx = this.canvas.getContext('2d', { willReadFrequently: false });
+    if (!ctx) throw new Error('Failed to create terrain 2D context');
+    this.ctx = ctx;
+  }
+
+  public generate(mapId: MapId, seed: number): void {
+    this.mapId = mapId;
+    const rng = createSeededRng(seed);
+    const map = MAP_BY_ID[mapId];
+    this.mask.fill(0);
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // Build deterministic shape mask on a temporary path canvas
+    const shapeCanvas = document.createElement('canvas');
+    shapeCanvas.width = this.width;
+    shapeCanvas.height = this.height;
+    const sctx = shapeCanvas.getContext('2d');
+    if (!sctx) return;
+
+    sctx.fillStyle = '#ffffff';
+    const w = this.width;
+    const h = this.height;
+
+    if (mapId === 'skyport') {
+      // Three lush floating islands connected by sleek skybridges
+      const phase1 = rng() * Math.PI * 2;
+      const phase2 = rng() * Math.PI * 2;
+      const drawIsland = (cx: number, topY: number, halfW: number, depth: number) => {
+        sctx.beginPath();
+        sctx.moveTo(cx - halfW, topY + 28);
+        for (let x = -halfW; x <= halfW; x += 12) {
+          const norm = x / halfW;
+          const arch = Math.pow(Math.abs(norm), 2.4) * 34;
+          const wave = Math.sin(norm * 4.5 + phase1) * 14 + Math.cos(norm * 8 + phase2) * 5;
+          sctx.lineTo(cx + x, topY + arch + wave);
+        }
+        // Tapered rocky underside
+        for (let x = halfW; x >= -halfW; x -= 18) {
+          const norm = x / halfW;
+          const bell = Math.cos(norm * Math.PI * 0.5);
+          const jag = Math.sin(norm * 9 + phase2) * 16 + (rng() - 0.5) * 10;
+          sctx.lineTo(cx + x, topY + 55 + Math.pow(Math.max(0, bell), 0.72) * depth + jag);
+        }
+        sctx.closePath();
+        sctx.fill();
+      };
+
+      drawIsland(270, 440, 215, 290);
+      drawIsland(800, 395, 285, 315);
+      drawIsland(1330, 440, 215, 290);
+
+      // Skybridges connecting islands
+      sctx.fillRect(450, 470, 120, 28);
+      sctx.fillRect(1030, 470, 120, 28);
+      // Center raised bunker plateau
+      sctx.beginPath();
+      sctx.roundRect(700, 318, 200, 95, 16);
+      sctx.fill();
+      // Upper floating ledges
+      sctx.beginPath();
+      sctx.roundRect(145, 275, 145, 34, 14);
+      sctx.roundRect(1310, 275, 145, 34, 14);
+      sctx.roundRect(525, 250, 110, 26, 12);
+      sctx.roundRect(965, 250, 110, 26, 12);
+      sctx.fill();
+    } else if (mapId === 'viaduct') {
+      // Sweeping canyon ridges + arched bridge across center
+      const p1 = rng() * Math.PI * 2;
+      const p2 = rng() * Math.PI * 2;
+      sctx.beginPath();
+      sctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 10) {
+        const nx = x / w;
+        const leftCliff = nx < 0.34 ? Math.sin((nx / 0.34) * Math.PI) * 160 : 0;
+        const rightCliff = nx > 0.66 ? Math.sin(((nx - 0.66) / 0.34) * Math.PI) * 160 : 0;
+        const centerRidge = Math.exp(-Math.pow((nx - 0.5) / 0.14, 2)) * 90;
+        const noise = Math.sin(nx * 14 + p1) * 20 + Math.cos(nx * 29 + p2) * 8;
+        const y = 635 - leftCliff - rightCliff - centerRidge + noise;
+        if (nx > 0.37 && nx < 0.63 && nx !== 0.5) {
+          sctx.lineTo(x, Math.min(y + 115, 760));
+        } else {
+          sctx.lineTo(x, y);
+        }
+      }
+      sctx.lineTo(w, h);
+      sctx.closePath();
+      sctx.fill();
+
+      // Carve canyon arches below viaduct deck
+      sctx.fillRect(420, 415, 760, 42);
+      sctx.fillRect(585, 455, 36, 280);
+      sctx.fillRect(975, 455, 36, 280);
+      sctx.beginPath();
+      sctx.roundRect(725, 290, 150, 32, 12);
+      sctx.fill();
+    } else {
+      // Aurora Citadel: Twin high monoliths + central suspended platform + bunkers
+      const p = rng() * Math.PI * 2;
+      sctx.beginPath();
+      sctx.moveTo(40, h);
+      sctx.lineTo(70, 360);
+      for (let x = 70; x <= 560; x += 12) {
+        const y = 340 + Math.sin(x * 0.015 + p) * 28 + Math.cos(x * 0.036) * 12;
+        sctx.lineTo(x, y);
+      }
+      sctx.lineTo(540, h);
+      sctx.closePath();
+      sctx.fill();
+
+      sctx.beginPath();
+      sctx.moveTo(1060, h);
+      for (let x = 1040; x <= 1530; x += 12) {
+        const y = 340 + Math.sin(x * 0.015 + p + 1) * 28 + Math.cos(x * 0.036) * 12;
+        sctx.lineTo(x, y);
+      }
+      sctx.lineTo(1560, h);
+      sctx.closePath();
+      sctx.fill();
+
+      // Central floating citadel deck
+      sctx.beginPath();
+      sctx.moveTo(575, 480);
+      sctx.lineTo(1025, 480);
+      sctx.lineTo(955, 650);
+      sctx.lineTo(800, 705);
+      sctx.lineTo(645, 650);
+      sctx.closePath();
+      sctx.fill();
+
+      // Sky towers and upper beams
+      sctx.beginPath();
+      sctx.roundRect(665, 320, 270, 34, 10);
+      sctx.roundRect(350, 225, 160, 26, 10);
+      sctx.roundRect(1090, 225, 160, 26, 10);
+      sctx.fill();
+      sctx.fillRect(460, 480, 145, 22);
+      sctx.fillRect(995, 480, 145, 22);
+    }
+
+    // Carve clean water channel at the very bottom
+    sctx.globalCompositeOperation = 'destination-out';
+    sctx.fillRect(0, WATER_LEVEL + 48, w, h - WATER_LEVEL);
+    sctx.globalCompositeOperation = 'source-over';
+
+    // Extract mask pixels
+    const img = sctx.getImageData(0, 0, w, h);
+    const data = img.data;
+    for (let i = 0; i < w * h; i++) {
+      this.mask[i] = data[i * 4 + 3] > 120 ? 1 : 0;
+    }
+
+    // Paint rich textured layered terrain into offscreen canvas
+    ctx.drawImage(shapeCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+
+    const rockGrad = ctx.createLinearGradient(0, 240, 0, WATER_LEVEL);
+    rockGrad.addColorStop(0, map.soil);
+    rockGrad.addColorStop(0.42, map.rock);
+    rockGrad.addColorStop(1, map.rockDeep);
+    ctx.fillStyle = rockGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle geological strata & architectural concrete panel lines
+    for (let y = 210; y < WATER_LEVEL; y += 34) {
+      ctx.fillStyle = y % 68 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 64) {
+        ctx.lineTo(x, y + Math.sin(x * 0.012 + y * 0.08) * 10);
+      }
+      ctx.lineTo(w, y + 14);
+      ctx.lineTo(0, y + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle diagonal basalt facet speckles
+    for (let i = 0; i < 420; i++) {
+      const px = rng() * w;
+      const py = 230 + rng() * (WATER_LEVEL - 230);
+      const pw = 8 + rng() * 26;
+      const ph = 4 + rng() * 14;
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(px, py, pw, ph);
+    }
+
+    // Paint crisp grass / turf top crust by scanning column surfaces
+    ctx.globalCompositeOperation = 'source-atop';
+    const grassCanvas = document.createElement('canvas');
+    grassCanvas.width = w;
+    grassCanvas.height = h;
+    const gctx = grassCanvas.getContext('2d');
+    if (gctx) {
+      for (let x = 0; x < w; x += 2) {
+        for (let y = 2; y < WATER_LEVEL; y++) {
+          if (this.mask[y * w + x] === 1 && this.mask[(y - 1) * w + x] === 0) {
+            gctx.fillStyle = map.grassEdge;
+            gctx.fillRect(x, y + 4, 2, 12);
+            gctx.fillStyle = map.grassTop;
+            gctx.fillRect(x, y, 2, 7);
+            // Tiny crisp specular highlight lip
+            gctx.fillStyle = 'rgba(255,255,255,0.32)';
+            gctx.fillRect(x, y, 2, 2);
+            y += 22;
+          }
+        }
+      }
+      ctx.drawImage(grassCanvas, 0, 0);
+    }
+
+    // Glowing architectural trim along underside edges
+    for (let x = 0; x < w; x += 4) {
+      for (let y = 240; y < WATER_LEVEL - 4; y += 2) {
+        if (this.mask[y * w + x] === 1 && this.mask[(y + 3) * w + x] === 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.42)';
+          ctx.fillRect(x, y - 5, 4, 7);
+          y += 20;
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  public isSolid(x: number, y: number): boolean {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    if (ix < 0 || ix >= this.width || iy < 0) return false;
+    if (iy >= this.height) return false;
+    return this.mask[iy * this.width + ix] === 1;
+  }
+
+  public findGroundY(x: number, startY = 40): number | null {
+    const ix = Math.max(0, Math.min(this.width - 1, Math.floor(x)));
+    const sy = Math.max(0, Math.floor(startY));
+    for (let y = sy; y < WATER_LEVEL; y++) {
+      if (this.mask[y * this.width + ix] === 1) {
+        return y;
+      }
+    }
+    return null;
+  }
+
+  public carveCrater(cx: number, cy: number, radius: number): void {
+    const r = Math.max(8, Math.floor(radius));
+    const rSq = r * r;
+    const minX = Math.max(0, Math.floor(cx - r - 2));
+    const maxX = Math.min(this.width - 1, Math.ceil(cx + r + 2));
+    const minY = Math.max(0, Math.floor(cy - r - 2));
+    const maxY = Math.min(this.height - 1, Math.ceil(cy + r + 2));
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - cy;
+      const rowOff = y * this.width;
+      for (let x = minX; x <= maxX; x++) {
+        const dx = x - cx;
+        if (dx * dx + dy * dy <= rSq) {
+          this.mask[rowOff + x] = 0;
+        }
+      }
+    }
+
+    const ctx = this.ctx;
+    // Scorched dark rim inside existing terrain
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    const scorchGrad = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r + 14);
+    scorchGrad.addColorStop(0, 'rgba(10, 12, 18, 0.92)');
+    scorchGrad.addColorStop(0.55, 'rgba(42, 24, 18, 0.65)');
+    scorchGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = scorchGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carve transparent hole
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  public getSurfaceNormal(x: number, y: number): { nx: number; ny: number } {
+    let gx = 0;
+    let gy = 0;
+    const sampleR = 5;
+    for (let dy = -sampleR; dy <= sampleR; dy++) {
+      for (let dx = -sampleR; dx <= sampleR; dx++) {
+        if (this.isSolid(x + dx, y + dy)) {
+          gx -= dx;
+          gy -= dy;
+        }
+      }
+    }
+    const len = Math.hypot(gx, gy);
+    if (len < 0.001) return { nx: 0, ny: -1 };
+    return { nx: gx / len, ny: gy / len };
+  }
+
+  public findSpawnPoints(countPerTeam: number, rng: () => number): { team0: { x: number; y: number }[]; team1: { x: number; y: number }[] } {
+    const pickOnBands = (bands: [number, number][]): { x: number; y: number }[] => {
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i < countPerTeam; i++) {
+        const [bx0, bx1] = bands[i % bands.length];
+        let found: { x: number; y: number } | null = null;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const x = bx0 + rng() * (bx1 - bx0);
+          const gy = this.findGroundY(x, 80);
+          if (gy !== null && gy < WATER_LEVEL - 70 && pts.every((p) => Math.abs(p.x - x) > 55)) {
+            found = { x, y: gy - 2 };
+            break;
+          }
+        }
+        if (!found) {
+          const fallbackX = (bx0 + bx1) / 2;
+          const fallbackY = this.findGroundY(fallbackX, 80) ?? 380;
+          found = { x: fallbackX, y: fallbackY - 2 };
+        }
+        pts.push(found);
+      }
+      return pts;
+    };
+
+    return {
+      team0: pickOnBands([
+        [150, 320],
+        [580, 740],
+        [330, 440],
+        [180, 360],
+      ]),
+      team1: pickOnBands([
+        [1240, 1440],
+        [860, 1020],
+        [1140, 1270],
+        [1220, 1420],
+      ]),
+    };
+  }
+}

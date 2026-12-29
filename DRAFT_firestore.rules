@@ -1,0 +1,223 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened primitive helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTier(tier) {
+      return tier is string && tier in ['Bronze', 'Silver', 'Gold', 'Emerald', 'Valkyrie'];
+    }
+
+    function isValidProfile(data, userId) {
+      return data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.callsign is string
+        && data.callsign.size() >= 2
+        && data.callsign.size() <= 20
+        && data.seasonId == 's1'
+        && data.rating is number
+        && data.rating >= 0
+        && data.rating <= 5000
+        && data.wins is number
+        && data.wins >= 0
+        && data.wins <= 100000
+        && data.losses is number
+        && data.losses >= 0
+        && data.losses <= 100000
+        && data.damageDealt is number
+        && data.damageDealt >= 0
+        && data.damageDealt <= 50000000
+        && data.matchesPlayed is number
+        && data.matchesPlayed >= 0
+        && data.matchesPlayed <= 200000
+        && isValidTier(data.tier)
+        && data.favoriteAgent is string
+        && data.favoriteAgent.size() >= 1
+        && data.favoriteAgent.size() <= 24
+        && data.claimedRewards is list
+        && data.claimedRewards.size() <= 20
+        && (data.claimedRewards.size() == 0 || (data.claimedRewards[0] is string && data.claimedRewards[0].size() <= 40))
+        && data.squad is list
+        && data.squad.size() >= 1
+        && data.squad.size() <= 4
+        && data.squad[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.callsign is string
+        && data.callsign.size() >= 2
+        && data.callsign.size() <= 20
+        && data.seasonId == 's1'
+        && data.rating is number
+        && data.rating >= 0
+        && data.rating <= 5000
+        && data.wins is number
+        && data.wins >= 0
+        && data.wins <= 100000
+        && data.losses is number
+        && data.losses >= 0
+        && data.losses <= 100000
+        && data.damageDealt is number
+        && data.damageDealt >= 0
+        && data.damageDealt <= 50000000
+        && isValidTier(data.tier)
+        && data.favoriteAgent is string
+        && data.favoriteAgent.size() >= 1
+        && data.favoriteAgent.size() <= 24
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data, userId, matchId) {
+      return data.matchId is string
+        && data.matchId == matchId
+        && data.matchId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.mode is string
+        && data.mode in ['solo_ai', 'online_ranked', 'online_casual', 'local_versus']
+        && data.mapId is string
+        && data.mapId in ['skyport', 'viaduct', 'citadel']
+        && data.won is bool
+        && data.damageDealt is number
+        && data.damageDealt >= 0
+        && data.damageDealt <= 50000
+        && data.ratingDelta is number
+        && data.ratingDelta >= -100
+        && data.ratingDelta <= 100
+        && data.seasonId == 's1'
+        && data.createdAt is timestamp;
+    }
+
+    // Owner-private player profiles (no PII stored)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && incoming().keys().hasAll(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'squad', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'squad', 'createdAt', 'updatedAt'])
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().rating == 1000
+        && incoming().wins == 0
+        && incoming().losses == 0
+        && incoming().matchesPlayed == 0
+        && incoming().damageDealt == 0;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().seasonId == existing().seasonId
+        && incoming().updatedAt == request.time
+        && (
+          // Action: customize squad or callsign
+          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'squad', 'favoriteAgent', 'updatedAt'])
+          // Action: claim season reward
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['claimedRewards', 'updatedAt'])
+            && incoming().claimedRewards.size() >= existing().claimedRewards.size()
+          )
+          // Action: record match outcome
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'updatedAt'])
+            && incoming().matchesPlayed == existing().matchesPlayed + 1
+            && incoming().rating >= existing().rating - 80
+            && incoming().rating <= existing().rating + 80
+            && incoming().damageDealt >= existing().damageDealt
+            && incoming().damageDealt <= existing().damageDealt + 50000
+          )
+        );
+
+      // Owner-only match history subcollection with Master Gate
+      match /matches/{matchId} {
+        allow get: if isValidId(userId) && isValidId(matchId) && isOwner(userId)
+          && exists(/databases/$(database)/documents/profiles/$(userId));
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(matchId)
+          && isVerified()
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/profiles/$(userId))
+          && incoming().keys().hasAll(['matchId', 'ownerId', 'mode', 'mapId', 'won', 'damageDealt', 'ratingDelta', 'seasonId', 'createdAt'])
+          && incoming().keys().hasOnly(['matchId', 'ownerId', 'mode', 'mapId', 'won', 'damageDealt', 'ratingDelta', 'seasonId', 'createdAt'])
+          && isValidMatchRecord(incoming(), userId, matchId)
+          && incoming().createdAt == request.time;
+      }
+    }
+
+    // Public global seasonal leaderboard (strictly non-PII)
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && existing().seasonId == 's1';
+      allow list: if resource.data.seasonId == 's1';
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && existsAfter(/databases/$(database)/documents/profiles/$(userId))
+        && incoming().keys().hasAll(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && incoming().rating == 1000;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().seasonId == existing().seasonId
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'favoriteAgent', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
+            && incoming().rating >= existing().rating - 80
+            && incoming().rating <= existing().rating + 80
+            && incoming().damageDealt >= existing().damageDealt
+            && incoming().damageDealt <= existing().damageDealt + 50000
+          )
+        );
+    }
+  }
+}

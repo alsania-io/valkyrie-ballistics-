@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player profile storing non-PII callsign, seasonal rank stats, claimed rewards, and customizable squad loadout.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["s1"]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "damageDealt": {
+          "type": "number"
+        },
+        "matchesPlayed": {
+          "type": "number"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Bronze", "Silver", "Gold", "Emerald", "Valkyrie"]
+        },
+        "favoriteAgent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "claimedRewards": {
+          "type": "array",
+          "description": "Bounded list of claimed Season 1 reward identifiers (max 20)."
+        },
+        "squad": {
+          "type": "array",
+          "description": "Customized squad of up to 4 playable characters."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "seasonId",
+        "rating",
+        "wins",
+        "losses",
+        "damageDealt",
+        "matchesPlayed",
+        "tier",
+        "favoriteAgent",
+        "claimedRewards",
+        "squad",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII seasonal ranking row displayed on the global leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["s1"]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "damageDealt": {
+          "type": "number"
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["Bronze", "Silver", "Gold", "Emerald", "Valkyrie"]
+        },
+        "favoriteAgent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "seasonId",
+        "rating",
+        "wins",
+        "losses",
+        "damageDealt",
+        "tier",
+        "favoriteAgent",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match summary persisted for participant history.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["solo_ai", "online_ranked", "online_casual", "local_versus"]
+        },
+        "mapId": {
+          "type": "string",
+          "enum": ["skyport", "viaduct", "citadel"]
+        },
+        "won": {
+          "type": "boolean"
+        },
+        "damageDealt": {
+          "type": "number"
+        },
+        "ratingDelta": {
+          "type": "number"
+        },
+        "seasonId": {
+          "type": "string",
+          "enum": ["s1"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "ownerId",
+        "mode",
+        "mapId",
+        "won",
+        "damageDealt",
+        "ratingDelta",
+        "seasonId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Owner-private squad customization, stats, and claimed seasonal rewards (no PII stored)."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public global seasonal leaderboard rows (no PII stored)."
+    },
+    "/profiles/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Owner-only completed match history subcollection."
+    }
+  }
+}
