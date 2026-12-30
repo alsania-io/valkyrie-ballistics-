@@ -35,6 +35,7 @@ export class DestructibleTerrain {
     const map = MAP_BY_ID[mapId];
     this.mask.fill(0);
     const ctx = this.ctx;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, this.width, this.height);
 
     // Build deterministic shape mask on a temporary path canvas
@@ -177,23 +178,28 @@ export class DestructibleTerrain {
     }
 
     // Paint rich textured layered terrain into offscreen canvas
+    ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(shapeCanvas, 0, 0);
-    ctx.globalCompositeOperation = 'source-in';
 
-    const rockGrad = ctx.createLinearGradient(0, 240, 0, WATER_LEVEL);
+    // Mask base rock gradient strictly once with source-in
+    ctx.globalCompositeOperation = 'source-in';
+    const rockGrad = ctx.createLinearGradient(0, 220, 0, WATER_LEVEL);
     rockGrad.addColorStop(0, map.soil);
-    rockGrad.addColorStop(0.42, map.rock);
+    rockGrad.addColorStop(0.38, map.rock);
     rockGrad.addColorStop(1, map.rockDeep);
     ctx.fillStyle = rockGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle geological strata & architectural concrete panel lines
+    // CRITICAL: Switch to source-atop so subsequent layers paint ON TOP without erasing terrain
+    ctx.globalCompositeOperation = 'source-atop';
+
+    // Geological strata & concrete skyport panel bands
     for (let y = 210; y < WATER_LEVEL; y += 34) {
-      ctx.fillStyle = y % 68 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.12)';
+      ctx.fillStyle = y % 68 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.16)';
       ctx.beginPath();
       ctx.moveTo(0, y);
       for (let x = 0; x <= w; x += 64) {
-        ctx.lineTo(x, y + Math.sin(x * 0.012 + y * 0.08) * 10);
+        ctx.lineTo(x, y + Math.sin(x * 0.012 + y * 0.08) * 9);
       }
       ctx.lineTo(w, y + 14);
       ctx.lineTo(0, y + 14);
@@ -201,18 +207,25 @@ export class DestructibleTerrain {
       ctx.fill();
     }
 
-    // Subtle diagonal basalt facet speckles
-    for (let i = 0; i < 420; i++) {
+    // Crisp faceted rock blocks & limestone highlights
+    for (let i = 0; i < 480; i++) {
       const px = rng() * w;
-      const py = 230 + rng() * (WATER_LEVEL - 230);
-      const pw = 8 + rng() * 26;
-      const ph = 4 + rng() * 14;
-      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.16)';
+      const py = 220 + rng() * (WATER_LEVEL - 220);
+      const pw = 10 + rng() * 32;
+      const ph = 5 + rng() * 16;
+      ctx.fillStyle = rng() > 0.45 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.22)';
       ctx.fillRect(px, py, pw, ph);
     }
 
-    // Paint crisp grass / turf top crust by scanning column surfaces
-    ctx.globalCompositeOperation = 'source-atop';
+    // Subtle glowing architectural panel strips for skyport feel
+    ctx.fillStyle = map.accentTrim;
+    ctx.globalAlpha = 0.22;
+    for (let y = 320; y < WATER_LEVEL - 60; y += 92) {
+      ctx.fillRect(0, y, w, 2);
+    }
+    ctx.globalAlpha = 1;
+
+    // Lush layered grass / turf top crust + overhanging tufts & crisp dark rim
     const grassCanvas = document.createElement('canvas');
     grassCanvas.width = w;
     grassCanvas.height = h;
@@ -221,12 +234,18 @@ export class DestructibleTerrain {
       for (let x = 0; x < w; x += 2) {
         for (let y = 2; y < WATER_LEVEL; y++) {
           if (this.mask[y * w + x] === 1 && this.mask[(y - 1) * w + x] === 0) {
+            const tuft = 10 + Math.floor(Math.sin(x * 0.14) * 4 + Math.cos(x * 0.37) * 2);
+            // Dark shadow line under grass lip
+            gctx.fillStyle = 'rgba(7, 16, 28, 0.55)';
+            gctx.fillRect(x, y + tuft + 2, 2, 4);
+            // Mid turf depth
             gctx.fillStyle = map.grassEdge;
-            gctx.fillRect(x, y + 4, 2, 12);
+            gctx.fillRect(x, y + 4, 2, tuft);
+            // Vibrant sunlit turf cap
             gctx.fillStyle = map.grassTop;
             gctx.fillRect(x, y, 2, 7);
-            // Tiny crisp specular highlight lip
-            gctx.fillStyle = 'rgba(255,255,255,0.32)';
+            // Crisp specular highlight rim so platforms read unmistakably
+            gctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
             gctx.fillRect(x, y, 2, 2);
             y += 22;
           }
@@ -235,15 +254,33 @@ export class DestructibleTerrain {
       ctx.drawImage(grassCanvas, 0, 0);
     }
 
-    // Glowing architectural trim along underside edges
-    for (let x = 0; x < w; x += 4) {
-      for (let y = 240; y < WATER_LEVEL - 4; y += 2) {
-        if (this.mask[y * w + x] === 1 && this.mask[(y + 3) * w + x] === 0) {
-          ctx.fillStyle = 'rgba(0,0,0,0.42)';
-          ctx.fillRect(x, y - 5, 4, 7);
-          y += 20;
+    // Dark cel-shaded rim along underside & vertical cliff edges for Worms-style readability
+    const edgeCanvas = document.createElement('canvas');
+    edgeCanvas.width = w;
+    edgeCanvas.height = h;
+    const ectx = edgeCanvas.getContext('2d');
+    if (ectx) {
+      for (let x = 2; x < w - 2; x += 2) {
+        for (let y = 200; y < WATER_LEVEL - 4; y += 2) {
+          if (this.mask[y * w + x] === 1) {
+            const bottomAir = this.mask[(y + 4) * w + x] === 0;
+            const leftAir = this.mask[y * w + (x - 4)] === 0;
+            const rightAir = this.mask[y * w + (x + 4)] === 0;
+            if (bottomAir) {
+              ectx.fillStyle = 'rgba(7, 16, 28, 0.72)';
+              ectx.fillRect(x, y - 4, 2, 6);
+              ectx.fillStyle = map.accentTrim;
+              ectx.globalAlpha = 0.35;
+              ectx.fillRect(x, y - 7, 2, 2);
+              ectx.globalAlpha = 1;
+            } else if (leftAir || rightAir) {
+              ectx.fillStyle = 'rgba(7, 16, 28, 0.55)';
+              ectx.fillRect(x, y, 3, 2);
+            }
+          }
         }
       }
+      ctx.drawImage(edgeCanvas, 0, 0);
     }
 
     ctx.globalCompositeOperation = 'source-over';
