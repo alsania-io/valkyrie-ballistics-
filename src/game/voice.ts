@@ -10,7 +10,9 @@ export type VoiceEvent =
   | 'jump'
   | 'victory'
   | 'turn'
-  | 'taunt';
+  | 'taunt'
+  | 'shield'
+  | 'teleport';
 
 const LINES: Record<VoiceStyle, Record<VoiceEvent, string[]>> = {
   commander: {
@@ -24,6 +26,8 @@ const LINES: Record<VoiceStyle, Record<VoiceEvent, string[]>> = {
     victory: ['Mission accomplished. Brunch time.', 'Did anyone doubt me?'],
     turn: ['My stage.', 'Clear the runway.'],
     taunt: ['Watch this shot!', 'Run away, darling!'],
+    shield: ['Barrier online. Good luck scratching this.', 'Aegis perimeter engaged!'],
+    teleport: ['Quantum reposition complete.', 'Right behind you, darling.'],
   },
   firecracker: {
     fire: ['Kaboom baby!', 'Catch! No backsies!', 'Light it up!', 'Spicy rocket inbound!'],
@@ -36,6 +40,8 @@ const LINES: Record<VoiceStyle, Record<VoiceEvent, string[]>> = {
     victory: ['Give me the trophy already!', 'Undefeated and fabulous!'],
     turn: ['Ooh, my turn!', 'Let me blow stuff up!'],
     taunt: ['Is that all you got?', 'Oops, wind got me!'],
+    shield: ['Bubble up! Try hitting me now!', 'Sparkle dome activated!'],
+    teleport: ['Peek-a-boo!', 'Catch me if you can!'],
   },
   deadpan: {
     fire: ['Calculated.', 'Say cheese.', 'Mild inconvenience approaching.', 'Do hold still.'],
@@ -48,6 +54,8 @@ const LINES: Record<VoiceStyle, Record<VoiceEvent, string[]>> = {
     victory: ['Predictable outcome.', 'That concluded swiftly.'],
     turn: ['Proceeding.', 'Try not to blink.'],
     taunt: ['Direct hit, gorgeous!', 'Interesting strategy...'],
+    shield: ['Deflection field nominal.', 'Please aim elsewhere.'],
+    teleport: ['Displaced.', 'Walking is overrated.'],
   },
   diva: {
     fire: ['Lights, camera, detonation!', 'Kiss the sky, honey!', 'Serve explosion realness!', 'Incoming masterpiece!'],
@@ -60,6 +68,8 @@ const LINES: Record<VoiceStyle, Record<VoiceEvent, string[]>> = {
     victory: ['And the Oscar goes to us!', 'Too glamorous to lose!'],
     turn: ['Spotlight on me!', 'Let us dazzle them.'],
     taunt: ['Watch this shot!', 'Direct hit, gorgeous!'],
+    shield: ['VIP velvet rope is up!', 'No paparazzi near the glow!'],
+    teleport: ['Grand entrance, Act Two!', 'Starlight express, darling!'],
   },
 };
 
@@ -344,6 +354,192 @@ class GameAudioEngine {
     gain.connect(this.ctx.destination);
     osc.start(t);
     osc.stop(t + 0.05);
+  }
+
+  public playShieldActivate(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const freqs = [330, 495, 660, 880];
+    freqs.forEach((f, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t + idx * 0.045);
+      gain.gain.setValueAtTime(0.08, t + idx * 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.045 + 0.25);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t + idx * 0.045);
+      osc.stop(t + idx * 0.045 + 0.28);
+    });
+  }
+
+  public playTeleport(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240, t);
+    osc.frequency.exponentialRampToValueAtTime(1420, t + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(480, t + 0.26);
+    gain.gain.setValueAtTime(0.16, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  }
+
+  public playCratePickup(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const notes = [587.33, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t + idx * 0.055);
+      gain.gain.setValueAtTime(0.09, t + idx * 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.055 + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t + idx * 0.055);
+      osc.stop(t + idx * 0.055 + 0.24);
+    });
+  }
+
+  public playRopeLatch(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.exponentialRampToValueAtTime(980, t + 0.06);
+    gain.gain.setValueAtTime(0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.1);
+  }
+
+  public playThunder(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(150, t);
+    osc.frequency.exponentialRampToValueAtTime(34, t + 0.55);
+    gain.gain.setValueAtTime(0.22, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.62);
+  }
+
+  public playTorch(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220 + Math.random() * 80, t);
+    gain.gain.setValueAtTime(0.035, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.08);
+  }
+
+  public playWeatherAlert(kind: 'acid_rain' | 'sandstorm' | 'ion_storm'): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const duration = 0.68;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = kind === 'sandstorm' ? 1.8 : 3.2;
+
+    if (kind === 'sandstorm') {
+      filter.frequency.setValueAtTime(240, t);
+      filter.frequency.exponentialRampToValueAtTime(640, t + 0.34);
+      filter.frequency.exponentialRampToValueAtTime(220, t + duration);
+    } else if (kind === 'acid_rain') {
+      filter.frequency.setValueAtTime(1600, t);
+      filter.frequency.exponentialRampToValueAtTime(3200, t + 0.4);
+      filter.frequency.exponentialRampToValueAtTime(1400, t + duration);
+    } else {
+      filter.frequency.setValueAtTime(520, t);
+      filter.frequency.exponentialRampToValueAtTime(1950, t + 0.28);
+      filter.frequency.exponentialRampToValueAtTime(320, t + duration);
+    }
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.01, t);
+    gain.gain.linearRampToValueAtTime(0.14, t + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start(t);
+    noise.stop(t + duration);
+  }
+
+  public playAcidSizzle(): void {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const duration = 0.22;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(2400, t);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.09, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start(t);
+    noise.stop(t + duration);
   }
 }
 

@@ -1,4 +1,36 @@
-import type { MapId, OutfitId, RankTier, SquadMemberConfig, VoiceStyle, WeaponId } from './types';
+import type {
+  AiDifficulty,
+  ArchetypeId,
+  ConsumableCounts,
+  MapId,
+  OutfitId,
+  PlayerAboutInfo,
+  PlayerInventory,
+  PlaystyleTag,
+  RankTier,
+  SquadMemberConfig,
+  TacticalItemId,
+  VoiceStyle,
+  WeaponId,
+  WeatherHazardId,
+} from './types';
+
+export const STARTING_TOKENS = 250;
+export const BET_TIERS = [0, 50, 100, 200, 400] as const;
+
+export const INITIAL_CONSUMABLES: ConsumableCounts = {
+  shield_generator: 0,
+  teleport_beacon: 0,
+  multi_cluster_airstrike: 0,
+};
+
+export const INITIAL_INVENTORY: PlayerInventory = {
+  tokens: STARTING_TOKENS,
+  unlockedCharacters: ['nova'],
+  unlockedOutfits: ['valkyrie'],
+  unlockedVoices: ['commander'],
+  consumables: { ...INITIAL_CONSUMABLES },
+};
 
 export const WORLD_WIDTH = 1600;
 export const WORLD_HEIGHT = 900;
@@ -10,8 +42,63 @@ export const UNIT_RADIUS = 13;
 export const UNIT_HEIGHT = 40;
 export const UNIT_SPEED = 112;
 export const MAX_WIND = 140;
+export const MAX_STORM_WIND = 220;
 export const SEASON_ID = 's1' as const;
 export const SEASON_NAME = 'Season 1: Emerald Dawn';
+
+export interface WeatherHazardDef {
+  id: WeatherHazardId;
+  name: string;
+  shortLabel: string;
+  effectLabel: string;
+  accent: string;
+  gustAmplitude: number;
+  gustSpeed: number;
+  visibilityOpacity: number;
+}
+
+export const WEATHER_HAZARDS: Record<WeatherHazardId, WeatherHazardDef> = {
+  clear: {
+    id: 'clear',
+    name: 'Clear Skies',
+    shortLabel: 'Clear',
+    effectLabel: 'Steady wind · Full visibility',
+    accent: '#34d399',
+    gustAmplitude: 0,
+    gustSpeed: 0,
+    visibilityOpacity: 0,
+  },
+  acid_rain: {
+    id: 'acid_rain',
+    name: 'Acid Rainstorm',
+    shortLabel: 'Acid Rain',
+    effectLabel: 'Corrodes exposed (-5) · Shifting wind · Mist',
+    accent: '#a3e635',
+    gustAmplitude: 62,
+    gustSpeed: 0.78,
+    visibilityOpacity: 0.44,
+  },
+  sandstorm: {
+    id: 'sandstorm',
+    name: 'Sandstorm',
+    shortLabel: 'Sandstorm',
+    effectLabel: 'Shifting crosswinds · Terrain obscured',
+    accent: '#f59e0b',
+    gustAmplitude: 96,
+    gustSpeed: 1.02,
+    visibilityOpacity: 0.64,
+  },
+  ion_storm: {
+    id: 'ion_storm',
+    name: 'Ion Tempest',
+    shortLabel: 'Ion Storm',
+    effectLabel: 'Volatile gusts · Lightning · Storm fog',
+    accent: '#38bdf8',
+    gustAmplitude: 84,
+    gustSpeed: 1.12,
+    visibilityOpacity: 0.48,
+  },
+};
 
 export interface WeaponDef {
   id: WeaponId;
@@ -143,6 +230,52 @@ export const WEAPONS: WeaponDef[] = [
     accent: '#fde047',
     hotkey: '7',
   },
+  {
+    id: 'homing_missile',
+    name: 'Seraph Homing',
+    shortName: 'Homing',
+    description: 'Tap target or launch forward; warhead locks and curves toward target.',
+    damage: 46,
+    blastRadius: 58,
+    knockback: 340,
+    ammo: 2,
+    speed: 680,
+    windFactor: 0.25,
+    gravityFactor: 0.72,
+    requiresTarget: true,
+    accent: '#fb7185',
+    hotkey: '8',
+  },
+  {
+    id: 'ninja_rope',
+    name: 'Valkyrie Grapple',
+    shortName: 'Rope',
+    description: 'Latch onto overhead rock, swing with A/D, reel W/S, Space to launch.',
+    damage: 0,
+    blastRadius: 0,
+    knockback: 0,
+    ammo: 4,
+    speed: 0,
+    windFactor: 0,
+    gravityFactor: 0,
+    accent: '#a3e635',
+    hotkey: '9',
+  },
+  {
+    id: 'blowtorch',
+    name: 'Plasma Blowtorch',
+    shortName: 'Torch',
+    description: 'Hold Fire to carve glowing tunnels straight through islands.',
+    damage: 14,
+    blastRadius: 18,
+    knockback: 180,
+    ammo: 3,
+    speed: 0,
+    windFactor: 0,
+    gravityFactor: 0,
+    accent: '#fb923c',
+    hotkey: '0',
+  },
 ];
 
 export const WEAPON_MAP: Record<WeaponId, WeaponDef> = Object.fromEntries(
@@ -158,8 +291,61 @@ export function createInitialAmmo(): Record<WeaponId, number> {
     airstrike: 2,
     jetpack: 3,
     diva_bomb: 1,
+    homing_missile: 2,
+    ninja_rope: 4,
+    blowtorch: 3,
   };
 }
+
+export interface TacticalItemDef {
+  id: TacticalItemId;
+  name: string;
+  shortName: string;
+  description: string;
+  price: number;
+  accent: string;
+  endsTurn: boolean;
+  requiresTarget: boolean;
+}
+
+export const SHIELD_GENERATOR_HP = 50;
+
+export const TACTICAL_ITEMS: TacticalItemDef[] = [
+  {
+    id: 'shield_generator',
+    name: 'Shield Generator',
+    shortName: 'Shield',
+    description: 'Projects a 50 HP energy barrier that absorbs blast damage and shockwaves without ending your turn.',
+    price: 75,
+    accent: '#22d3ee',
+    endsTurn: false,
+    requiresTarget: false,
+  },
+  {
+    id: 'teleport_beacon',
+    name: 'Teleport Beacon',
+    shortName: 'Teleport',
+    description: 'Tap any open spot on the battlefield to quantum-blink your heroine without ending your turn.',
+    price: 90,
+    accent: '#34d399',
+    endsTurn: false,
+    requiresTarget: true,
+  },
+  {
+    id: 'multi_cluster_airstrike',
+    name: 'Multi-Cluster Airstrike',
+    shortName: 'Multi-Strike',
+    description: 'Summons 3 orbital warheads that burst mid-air into 12 high-explosive cluster bomblets.',
+    price: 140,
+    accent: '#fb7185',
+    endsTurn: true,
+    requiresTarget: true,
+  },
+];
+
+export const TACTICAL_ITEM_MAP: Record<TacticalItemId, TacticalItemDef> = Object.fromEntries(
+  TACTICAL_ITEMS.map((t) => [t.id, t])
+) as Record<TacticalItemId, TacticalItemDef>;
 
 export interface MapDef {
   id: MapId;
@@ -219,6 +405,34 @@ export const MAPS: MapDef[] = [
     rockDeep: '#1f3042',
     accentTrim: '#2dd4bf',
   },
+  {
+    id: 'reactor',
+    name: 'Crimson Reactor',
+    subtitle: 'Stepped magma foundry cores over ember tides',
+    skyTop: '#16070d',
+    skyMid: '#3a1120',
+    skyBottom: '#8c2824',
+    grassTop: '#fb7185',
+    grassEdge: '#be123c',
+    soil: '#57363e',
+    rock: '#39232c',
+    rockDeep: '#1e1219',
+    accentTrim: '#fb923c',
+  },
+  {
+    id: 'sakura',
+    name: 'Neon Pagoda',
+    subtitle: 'Blossom sanctuary spires in violet starlight',
+    skyTop: '#0f0821',
+    skyMid: '#2a154b',
+    skyBottom: '#7e3078',
+    grassTop: '#f9a8d4',
+    grassEdge: '#db2777',
+    soil: '#4e3f63',
+    rock: '#352a47',
+    rockDeep: '#1f172e',
+    accentTrim: '#f472b6',
+  },
 ];
 
 export const MAP_BY_ID: Record<MapId, MapDef> = Object.fromEntries(
@@ -230,16 +444,175 @@ export const PORTRAITS: Record<SquadMemberConfig['archetype'], string> = {
   sienna: '/src/assets/images/portrait_sienna_1798583797296.jpg',
   lyra: '/src/assets/images/portrait_lyra_1798583798120.jpg',
   zara: '/src/assets/images/portrait_zara_1798583796305.jpg',
+  kestrel: '/src/assets/images/portrait_kestrel_1798661026039.jpg',
+  freya: '/src/assets/images/portrait_freya_1798661026222.jpg',
 };
 
 export const HERO_BACKDROP_URL = '/src/assets/images/hero_arena_backdrop_1798583795493.jpg';
 
-export const OUTFIT_STYLES: { id: OutfitId; label: string; description: string }[] = [
-  { id: 'valkyrie', label: 'Valkyrie Jacket', description: 'Tailored high-collar flight coat' },
-  { id: 'cyber_trench', label: 'Cyber Trench', description: 'Long split-tail tactical coat' },
-  { id: 'aviator', label: 'Sunset Aviator', description: 'Cropped vest with goggles strap' },
-  { id: 'aurora', label: 'Aurora Mantle', description: 'Sleek shoulder-cape ensemble' },
-  { id: 'obsidian', label: 'Obsidian Spec', description: 'Streamlined midnight combat suit' },
+export interface CollectibleCharacterDef {
+  id: ArchetypeId;
+  name: string;
+  role: string;
+  description: string;
+  price: number;
+  eyeColor: string;
+  defaultOutfit: OutfitId;
+  defaultPrimary: string;
+  defaultAccent: string;
+  defaultHair: string;
+  skinTone: string;
+  defaultVoice: VoiceStyle;
+  portraitUrl: string;
+}
+
+export const CHARACTER_CATALOG: CollectibleCharacterDef[] = [
+  {
+    id: 'nova',
+    name: 'Nova',
+    role: 'Squad Leader',
+    description: 'Poised tactician with razor timing and fearless arcs.',
+    price: 0,
+    eyeColor: '#d97706',
+    defaultOutfit: 'valkyrie',
+    defaultPrimary: '#10b981',
+    defaultAccent: '#34d399',
+    defaultHair: '#1c202c',
+    skinTone: '#e8bc9a',
+    defaultVoice: 'commander',
+    portraitUrl: PORTRAITS.nova,
+  },
+  {
+    id: 'sienna',
+    name: 'Sienna',
+    role: 'Demolitions',
+    description: 'Witty firecracker who lives for huge blast craters.',
+    price: 300,
+    eyeColor: '#10b981',
+    defaultOutfit: 'aviator',
+    defaultPrimary: '#f59e0b',
+    defaultAccent: '#fbbf24',
+    defaultHair: '#c25932',
+    skinTone: '#f1c7a7',
+    defaultVoice: 'firecracker',
+    portraitUrl: PORTRAITS.sienna,
+  },
+  {
+    id: 'lyra',
+    name: 'Lyra',
+    role: 'Cyber Sniper',
+    description: 'Cool precision specialist built for zero-wind shots.',
+    price: 450,
+    eyeColor: '#06b6d4',
+    defaultOutfit: 'cyber_trench',
+    defaultPrimary: '#38bdf8',
+    defaultAccent: '#2dd4bf',
+    defaultHair: '#dbe4f0',
+    skinTone: '#f2d3c0',
+    defaultVoice: 'deadpan',
+    portraitUrl: PORTRAITS.lyra,
+  },
+  {
+    id: 'zara',
+    name: 'Zara',
+    role: 'Heavy Ace',
+    description: 'Show-stopping heavy-ordnance star with Diva flair.',
+    price: 600,
+    eyeColor: '#b45309',
+    defaultOutfit: 'aurora',
+    defaultPrimary: '#eab308',
+    defaultAccent: '#34d399',
+    defaultHair: '#2b1b17',
+    skinTone: '#c68a63',
+    defaultVoice: 'diva',
+    portraitUrl: PORTRAITS.zara,
+  },
+  {
+    id: 'kestrel',
+    name: 'Kestrel',
+    role: 'Aerial Recon',
+    description: 'Acrobatic grapple specialist who rules the upper platforms.',
+    price: 500,
+    eyeColor: '#f59e0b',
+    defaultOutfit: 'aviator',
+    defaultPrimary: '#e11d48',
+    defaultAccent: '#10b981',
+    defaultHair: '#282952',
+    skinTone: '#f0c4a8',
+    defaultVoice: 'firecracker',
+    portraitUrl: PORTRAITS.kestrel,
+  },
+  {
+    id: 'freya',
+    name: 'Freya',
+    role: 'Cryo Valkyrie',
+    description: 'Regal Nordic artillery ace with ice-cold precision.',
+    price: 650,
+    eyeColor: '#06b6d4',
+    defaultOutfit: 'aurora',
+    defaultPrimary: '#0284c7',
+    defaultAccent: '#2dd4bf',
+    defaultHair: '#dbeafe',
+    skinTone: '#f3d9ca',
+    defaultVoice: 'commander',
+    portraitUrl: PORTRAITS.freya,
+  },
+];
+
+export const CHARACTER_BY_ID: Record<ArchetypeId, CollectibleCharacterDef> = Object.fromEntries(
+  CHARACTER_CATALOG.map((c) => [c.id, c])
+) as Record<ArchetypeId, CollectibleCharacterDef>;
+
+export interface OutfitStyleDef {
+  id: OutfitId;
+  label: string;
+  description: string;
+  price: number;
+  seasonalTier?: RankTier;
+  bountyLabel?: string;
+}
+
+export const OUTFIT_STYLES: OutfitStyleDef[] = [
+  { id: 'valkyrie', label: 'Valkyrie Jacket', description: 'Tailored high-collar flight coat', price: 0 },
+  { id: 'aviator', label: 'Sunset Aviator', description: 'Cropped vest with goggles strap', price: 180 },
+  { id: 'cyber_trench', label: 'Cyber Trench', description: 'Long split-tail tactical coat', price: 260 },
+  { id: 'aurora', label: 'Aurora Mantle', description: 'Sleek billowing shoulder cape', price: 340 },
+  { id: 'obsidian', label: 'Obsidian Spec', description: 'Streamlined stealth armor suit', price: 420 },
+  {
+    id: 'neon_kimono',
+    label: 'Neon Kimono',
+    description: 'Sleek cyber-sash sleeve coat unlocked at Silver tier',
+    price: 0,
+    seasonalTier: 'Silver',
+  },
+  {
+    id: 'solar_corsair',
+    label: 'Solar Corsair',
+    description: 'Gilded epaulette jacket unlocked at Gold tier',
+    price: 0,
+    seasonalTier: 'Gold',
+  },
+  {
+    id: 'celestial_seraph',
+    label: 'Celestial Seraph',
+    description: 'Luminous Valkyrie winged mantle unlocked at Valkyrie tier',
+    price: 0,
+    seasonalTier: 'Valkyrie',
+  },
+  {
+    id: 'crimson_valkyrie',
+    label: 'Crimson Valkyrie',
+    description: 'Rare scarlet combat mantle unlocked from the Elimination Bounty',
+    price: 0,
+    bountyLabel: 'Combat Bounty',
+  },
+  {
+    id: 'phantom_ace',
+    label: 'Phantom Ace',
+    description: 'Rare obsidian-cyan stealth cloak unlocked from the Heavy Artillery Bounty',
+    price: 0,
+    bountyLabel: 'Combat Bounty',
+  },
 ];
 
 export const COLOR_SWATCHES = [
@@ -262,12 +635,39 @@ export const HAIR_SWATCHES = [
   { label: 'Jade', value: '#108d72' },
 ];
 
-export const VOICE_OPTIONS: { id: VoiceStyle; label: string }[] = [
-  { id: 'commander', label: 'Cool Commander' },
-  { id: 'firecracker', label: 'Sassy Wildcat' },
-  { id: 'deadpan', label: 'Deadpan Sniper' },
-  { id: 'diva', label: 'Dramatic Diva' },
+export const VOICE_OPTIONS: { id: VoiceStyle; label: string; description: string; price: number }[] = [
+  { id: 'commander', label: 'Cool Commander', description: 'Crisp confident squad banter', price: 0 },
+  { id: 'firecracker', label: 'Sassy Wildcat', description: 'High-energy explosive chaos', price: 150 },
+  { id: 'deadpan', label: 'Deadpan Sniper', description: 'Dry aristocratic sarcasm', price: 220 },
+  { id: 'diva', label: 'Dramatic Diva', description: 'Over-the-top glamorous flair', price: 300 },
 ];
+
+export function computeMatchTokenReward(params: {
+  won: boolean;
+  isDraw: boolean;
+  mode: 'solo_ai' | 'local_versus' | 'online_casual' | 'online_ranked';
+  difficulty?: AiDifficulty;
+  damageDealt: number;
+  betStake: number;
+}): { tokensEarned: number; betNet: number } {
+  if (params.mode === 'local_versus') {
+    return { tokensEarned: 0, betNet: 0 };
+  }
+  const dmgBonus = Math.min(80, Math.round(params.damageDealt / 10));
+  let base = 0;
+  if (params.mode === 'solo_ai') {
+    const diffMult = params.difficulty === 'apex' ? 140 : params.difficulty === 'veteran' ? 95 : 60;
+    base = params.won ? diffMult : params.isDraw ? 35 : 20;
+  } else {
+    base = params.won ? 120 : params.isDraw ? 45 : 25;
+  }
+  const stake = Math.max(0, Math.round(params.betStake));
+  const betNet = params.isDraw ? 0 : params.won ? stake : -stake;
+  return {
+    tokensEarned: base + dmgBonus,
+    betNet,
+  };
+}
 
 export const DEFAULT_SQUAD: SquadMemberConfig[] = [
   {
@@ -386,6 +786,9 @@ export interface SeasonRewardDef {
   title: string;
   reward: string;
   accent: string;
+  tokenBonus: number;
+  unlockOutfit?: OutfitId;
+  grantConsumable?: { id: TacticalItemId; qty: number };
 }
 
 export const SEASON_REWARDS: SeasonRewardDef[] = [
@@ -394,40 +797,52 @@ export const SEASON_REWARDS: SeasonRewardDef[] = [
     tier: 'Bronze',
     minRating: 900,
     title: 'Bronze Contender',
-    reward: 'Emerald Callsign Frame & Skyport Emblem',
+    reward: '+120 Tokens & 1 Shield Generator',
     accent: '#d97706',
+    tokenBonus: 120,
+    grantConsumable: { id: 'shield_generator', qty: 1 },
   },
   {
     id: 's1_silver',
     tier: 'Silver',
     minRating: 1100,
     title: 'Silver Tactician',
-    reward: 'Chrome Missile Trail & Aviator Trim',
+    reward: '+200 Tokens & Neon Kimono Outfit',
     accent: '#94a3b8',
+    tokenBonus: 200,
+    unlockOutfit: 'neon_kimono',
   },
   {
     id: 's1_gold',
     tier: 'Gold',
     minRating: 1250,
     title: 'Gold Bombardier',
-    reward: 'Solar Flare Outfit Accent & Victory Horn',
+    reward: '+320 Tokens, Solar Corsair Outfit & Teleport Beacon',
     accent: '#fbbf24',
+    tokenBonus: 320,
+    unlockOutfit: 'solar_corsair',
+    grantConsumable: { id: 'teleport_beacon', qty: 1 },
   },
   {
     id: 's1_emerald',
     tier: 'Emerald',
     minRating: 1400,
     title: 'Emerald Sovereign',
-    reward: 'Aurora Coat Style & Plasma Shell FX',
+    reward: '+480 Tokens & 2 Multi-Cluster Strikes',
     accent: '#34d399',
+    tokenBonus: 480,
+    grantConsumable: { id: 'multi_cluster_airstrike', qty: 2 },
   },
   {
     id: 's1_valkyrie',
     tier: 'Valkyrie',
     minRating: 1600,
     title: 'Valkyrie Apex',
-    reward: 'Gilded Crown Emblem & Diva Finale Choir',
+    reward: '+750 Tokens, Celestial Seraph Outfit & 2 Multi-Cluster Strikes',
     accent: '#2dd4bf',
+    tokenBonus: 750,
+    unlockOutfit: 'celestial_seraph',
+    grantConsumable: { id: 'multi_cluster_airstrike', qty: 2 },
   },
 ];
 
@@ -447,6 +862,52 @@ export function sanitizeCallsign(raw: string): string {
 export function sanitizeAgentName(raw: string, fallback: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9 _\-]/g, '').trim().slice(0, 14);
   return cleaned.length >= 1 ? cleaned : fallback;
+}
+
+export const PLAYSTYLES: PlaystyleTag[] = [
+  'Artillery Ace',
+  'Grapple Diver',
+  'Tunnel Raider',
+  'Precision Sniper',
+  'Support Strategist',
+];
+
+export const MAX_AVATAR_URL_LENGTH = 28000;
+
+export function sanitizeAvatarUrl(raw: unknown, fallback: string = PORTRAITS.nova): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_AVATAR_URL_LENGTH) return fallback;
+  if (/^\/src\/assets\/images\/[a-zA-Z0-9_.-]+\.(jpg|png|webp)$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.length <= 512 && /^https:\/\/[^\s"'<>]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+export const DEFAULT_PLAYER_ABOUT: PlayerAboutInfo = {
+  avatarUrl: PORTRAITS.nova,
+  titleTag: 'Emerald Dawn Vanguard',
+  bio: 'Calculating wind arcs, collecting Valkyrie outfits, and dropping craters from above.',
+  playstyle: 'Artillery Ace',
+  favoriteWeapon: 'bazooka',
+  favoriteMap: 'skyport',
+  featuredHeroineIndex: 0,
+};
+
+export function sanitizeTitleTag(raw: string): string {
+  const cleaned = raw.replace(/[\r\n\t<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  return cleaned;
+}
+
+export function sanitizePlayerBio(raw: string): string {
+  const cleaned = raw.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
+  return cleaned;
 }
 
 export const QUICK_EMOTES = [

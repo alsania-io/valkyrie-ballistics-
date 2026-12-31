@@ -6,6 +6,7 @@ import type {
   RoomSummary,
   ShotPayload,
   SquadMemberConfig,
+  TacticalDeployPayload,
   TurnEndPayload,
 } from '../shared/types';
 
@@ -15,9 +16,11 @@ type EventMap = {
   'room:joined': { slot: 0 | 1; state: RoomStatePayload };
   'room:state': RoomStatePayload;
   'room:start': RoomStatePayload;
+  'room:rematch_state': { votes: (0 | 1)[] };
   'room:error': { message: string };
   'turn:move': MoveSyncPayload;
   'turn:fire': ShotPayload;
+  'turn:tactical': TacticalDeployPayload;
   'turn:end': TurnEndPayload;
   'chat:emote': EmotePayload;
   disconnected: void;
@@ -135,13 +138,46 @@ class MultiplayerClient {
     mapId: MapId;
     squadSize: number;
     ranked: boolean;
+    tokens: number;
     squad: SquadMemberConfig[];
   }): void {
     this.send('room:create', params);
   }
 
-  joinRoom(params: { roomCode: string; callsign: string; squad: SquadMemberConfig[] }): void {
+  joinRoom(params: {
+    roomCode: string;
+    callsign: string;
+    tokens: number;
+    squad: SquadMemberConfig[];
+  }): void {
     this.send('room:join', params);
+  }
+
+  quickMatch(params: {
+    callsign: string;
+    mapId: MapId;
+    squadSize: number;
+    ranked: boolean;
+    tokens: number;
+    squad: SquadMemberConfig[];
+  }): void {
+    this.send('room:quickmatch', params);
+  }
+
+  requestRematch(): void {
+    this.send('room:rematch', {});
+  }
+
+  proposeBet(amount: number): void {
+    this.send('room:bet_propose', { amount });
+  }
+
+  acceptBet(): void {
+    this.send('room:bet_accept', {});
+  }
+
+  declineBet(): void {
+    this.send('room:bet_decline', {});
   }
 
   setReady(ready: boolean): void {
@@ -159,6 +195,10 @@ class MultiplayerClient {
 
   sendFire(payload: Omit<ShotPayload, 'turnSeq' | 'wind'>): void {
     this.send('turn:fire', payload);
+  }
+
+  sendTacticalDeploy(payload: Omit<TacticalDeployPayload, 'turnSeq' | 'wind'>): void {
+    this.send('turn:tactical', payload);
   }
 
   sendTurnEnd(turnSeq: number): void {

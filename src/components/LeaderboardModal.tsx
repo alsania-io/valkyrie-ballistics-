@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Award, Check, RefreshCw, Trophy, X } from 'lucide-react';
-import { SEASON_NAME, SEASON_REWARDS } from '../shared/catalog';
+import { PORTRAITS, SEASON_NAME, SEASON_REWARDS } from '../shared/catalog';
 import type { LeaderboardEntry, RankTier } from '../shared/types';
 import { fetchGlobalLeaderboard } from '../net/firebaseService';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface LeaderboardModalProps {
   currentUserId: string | null;
   callsign: string;
+  avatarUrl?: string;
   rating: number;
   wins: number;
   losses: number;
@@ -14,6 +16,7 @@ interface LeaderboardModalProps {
   claimedRewards: string[];
   isSignedIn: boolean;
   onClaimReward: (rewardId: string) => Promise<void>;
+  onInspectPlayer?: (entry: LeaderboardEntry) => void;
   onSignIn: () => void;
   onClose: () => void;
 }
@@ -21,6 +24,7 @@ interface LeaderboardModalProps {
 export function LeaderboardModal({
   currentUserId,
   callsign,
+  avatarUrl,
   rating,
   wins,
   losses,
@@ -28,6 +32,7 @@ export function LeaderboardModal({
   claimedRewards,
   isSignedIn,
   onClaimReward,
+  onInspectPlayer,
   onSignIn,
   onClose,
 }: LeaderboardModalProps) {
@@ -88,14 +93,17 @@ export function LeaderboardModal({
 
         {/* Player standing summary */}
         <div className="px-5 sm:px-6 py-3.5 bg-[#081322] border-b border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-slate-200">
-            <span className="font-bold text-white">{callsign}</span>
-            <span className="mx-2 text-slate-500">·</span>
-            <span className="text-emerald-300 font-semibold">{tier}</span>
-            <span className="mx-2 text-slate-500">·</span>
-            <span className="font-[var(--font-mono)] tabular-nums text-white">{rating} MMR</span>
-            <span className="mx-2 text-slate-500">·</span>
-            <span className="font-[var(--font-mono)] tabular-nums text-slate-300">{wins}W–{losses}L</span>
+          <div className="flex items-center gap-2.5 text-sm text-slate-200 min-w-0">
+            <PlayerAvatar src={avatarUrl} alt={callsign} size="xs" />
+            <div className="truncate">
+              <span className="font-bold text-white">{callsign}</span>
+              <span className="mx-2 text-slate-500">·</span>
+              <span className="text-emerald-300 font-semibold">{tier}</span>
+              <span className="mx-2 text-slate-500">·</span>
+              <span className="font-[var(--font-mono)] tabular-nums text-white">{rating} MMR</span>
+              <span className="mx-2 text-slate-500">·</span>
+              <span className="font-[var(--font-mono)] tabular-nums text-slate-300">{wins}W–{losses}L</span>
+            </div>
           </div>
 
           <div className="inline-flex items-center p-1 rounded-lg bg-[#0c192b] border border-slate-700/70">
@@ -169,19 +177,42 @@ export function LeaderboardModal({
                         <th className="py-2.5 px-3 font-semibold text-right">MMR</th>
                         <th className="py-2.5 px-3 font-semibold text-right">Record</th>
                         <th className="py-2.5 px-3 font-semibold text-right hidden sm:table-cell">Damage</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Profile</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
                       {entries.map((row, idx) => {
                         const isMe = currentUserId && row.userId === currentUserId;
                         return (
-                          <tr key={row.userId} className={isMe ? 'bg-emerald-500/12' : 'bg-[#0c192b]'}>
+                          <tr
+                            key={row.userId}
+                            onClick={() => onInspectPlayer?.(row)}
+                            className={`${
+                              isMe ? 'bg-emerald-500/12' : 'bg-[#0c192b]'
+                            } hover:bg-slate-800/60 transition-colors cursor-pointer`}
+                          >
                             <td className="py-2.5 px-3 font-[var(--font-mono)] tabular-nums text-slate-300">
                               {idx + 1}
                             </td>
                             <td className="py-2.5 px-3 font-semibold text-white">
-                              {row.callsign}
-                              {isMe && <span className="ml-2 text-[11px] text-emerald-300 font-normal">You</span>}
+                              <div className="flex items-center gap-2.5">
+                                <PlayerAvatar
+                                  src={row.avatarUrl || row.featuredHeroine?.portraitUrl || PORTRAITS.nova}
+                                  alt={row.callsign}
+                                  size="sm"
+                                />
+                                <div className="min-w-0">
+                                  <div>
+                                    {row.callsign}
+                                    {isMe && <span className="ml-2 text-[11px] text-emerald-300 font-normal">You</span>}
+                                  </div>
+                                  {row.titleTag && (
+                                    <div className="text-[11px] text-slate-400 font-normal truncate max-w-[170px]">
+                                      {row.titleTag}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </td>
                             <td className="py-2.5 px-3 text-xs text-slate-300">{row.tier}</td>
                             <td className="py-2.5 px-3 font-[var(--font-mono)] tabular-nums text-right text-emerald-300 font-bold">
@@ -192,6 +223,18 @@ export function LeaderboardModal({
                             </td>
                             <td className="py-2.5 px-3 font-[var(--font-mono)] tabular-nums text-right text-slate-400 text-xs hidden sm:table-cell">
                               {row.damageDealt.toLocaleString()}
+                            </td>
+                            <td className="py-2.5 px-3 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onInspectPlayer?.(row);
+                                }}
+                                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-400/60 text-[11px] font-semibold text-emerald-200 cursor-pointer"
+                              >
+                                View
+                              </button>
                             </td>
                           </tr>
                         );

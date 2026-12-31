@@ -67,15 +67,21 @@ export function HeroineCanvasPreview({ member, pose }: HeroineCanvasPreviewProps
         vy: 0,
         hp: 100,
         maxHp: 100,
+        shieldHp: 0,
+        maxShieldHp: 0,
         facing: 1,
         aimAngle: -0.22,
         grounded: true,
         alive: true,
         walkCycle: p === 'victory' ? t * 10 : 0,
         hitFlash: 0,
+        teleportFlash: 0,
         recoil: 0,
         blinkTimer: (t % 3.4) > 3.22 ? 0.05 : 1.0,
         damageDealt: 0,
+        shotsFired: 0,
+        shotsHit: 0,
+        eliminations: 0,
         speechText:
           p === 'victory'
             ? 'Flawless!'

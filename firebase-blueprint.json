@@ -48,9 +48,67 @@
           "type": "array",
           "description": "Bounded list of claimed Season 1 reward identifiers (max 20)."
         },
+        "tokens": {
+          "type": "number",
+          "description": "In-game token balance used for collectibles and mutual match wagers."
+        },
+        "unlockedCharacters": {
+          "type": "array",
+          "description": "Owned character archetype identifiers (starts with nova)."
+        },
+        "unlockedOutfits": {
+          "type": "array",
+          "description": "Owned outfit style identifiers (starts with valkyrie)."
+        },
+        "unlockedVoices": {
+          "type": "array",
+          "description": "Owned comical voice pack identifiers (starts with commander)."
+        },
+        "consumables": {
+          "type": "object",
+          "description": "Owned consumable tactical item counts keyed by item ID."
+        },
         "squad": {
           "type": "array",
           "description": "Customized squad of up to 4 playable characters."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28000,
+          "description": "Player profile picture URL or compressed square JPEG/WebP/PNG data URL."
+        },
+        "titleTag": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Custom player title or tagline."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "Short player bio describing playstyle and personality."
+        },
+        "playstyle": {
+          "type": "string",
+          "enum": ["Artillery Ace", "Grapple Diver", "Tunnel Raider", "Precision Sniper", "Support Strategist"]
+        },
+        "favoriteWeapon": {
+          "type": "string",
+          "enum": ["bazooka", "grenade", "cluster", "sniper", "airstrike", "jetpack", "diva_bomb", "homing_missile", "ninja_rope", "blowtorch"]
+        },
+        "favoriteMap": {
+          "type": "string",
+          "enum": ["skyport", "viaduct", "citadel", "reactor", "sakura"]
+        },
+        "featuredHeroineIndex": {
+          "type": "number",
+          "description": "Squad index (0-3) highlighted on the player's showcase card."
+        },
+        "quests": {
+          "type": "object",
+          "description": "Daily combat quests and persistent mission bounty progress & claim state."
         },
         "createdAt": {
           "type": "string",
@@ -73,6 +131,10 @@
         "tier",
         "favoriteAgent",
         "claimedRewards",
+        "tokens",
+        "unlockedCharacters",
+        "unlockedOutfits",
+        "unlockedVoices",
         "squad",
         "createdAt",
         "updatedAt"
@@ -94,6 +156,12 @@
           "minLength": 2,
           "maxLength": 20
         },
+        "avatarUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 28000,
+          "description": "Public player profile picture URL or compressed avatar image."
+        },
         "seasonId": {
           "type": "string",
           "enum": ["s1"]
@@ -110,6 +178,9 @@
         "damageDealt": {
           "type": "number"
         },
+        "matchesPlayed": {
+          "type": "number"
+        },
         "tier": {
           "type": "string",
           "enum": ["Bronze", "Silver", "Gold", "Emerald", "Valkyrie"]
@@ -118,6 +189,48 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 24
+        },
+        "titleTag": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "playstyle": {
+          "type": "string",
+          "enum": ["Artillery Ace", "Grapple Diver", "Tunnel Raider", "Precision Sniper", "Support Strategist"]
+        },
+        "favoriteWeapon": {
+          "type": "string",
+          "enum": ["bazooka", "grenade", "cluster", "sniper", "airstrike", "jetpack", "diva_bomb", "homing_missile", "ninja_rope", "blowtorch"]
+        },
+        "favoriteMap": {
+          "type": "string",
+          "enum": ["skyport", "viaduct", "citadel", "reactor", "sakura"]
+        },
+        "featuredHeroine": {
+          "type": "object",
+          "description": "Publicly visible customized heroine configuration showcased by the player."
+        },
+        "unlockedCharacters": {
+          "type": "array",
+          "description": "Owned character archetype identifiers showcased on profile (max 10)."
+        },
+        "unlockedOutfits": {
+          "type": "array",
+          "description": "Owned outfit style identifiers showcased on profile (max 12)."
+        },
+        "unlockedVoices": {
+          "type": "array",
+          "description": "Owned voice pack identifiers showcased on profile (max 12)."
+        },
+        "consumableTotal": {
+          "type": "number",
+          "description": "Total tactical consumables carried."
         },
         "updatedAt": {
           "type": "string",
@@ -160,7 +273,7 @@
         },
         "mapId": {
           "type": "string",
-          "enum": ["skyport", "viaduct", "citadel"]
+          "enum": ["skyport", "viaduct", "citadel", "reactor", "sakura"]
         },
         "won": {
           "type": "boolean"

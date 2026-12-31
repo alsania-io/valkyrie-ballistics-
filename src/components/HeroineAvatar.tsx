@@ -76,6 +76,52 @@ function OutfitOverlaySvg({ outfit, primary, accent }: { outfit: OutfitId; prima
           <polygon points="50,79 56,88 50,97 44,88" fill={primary} stroke={accent} strokeWidth="1.5" />
         </g>
       )}
+      {outfit === 'neon_kimono' && (
+        <g>
+          {/* Crossed kimono lapels with neon obi trim */}
+          <path d="M10 100 L20 71 L54 96 L48 100 Z" fill={primary} fillOpacity="0.88" stroke="#07101c" strokeWidth="1.4" />
+          <path d="M90 100 L80 71 L48 96 L54 100 Z" fill="#0f172a" fillOpacity="0.9" stroke={accent} strokeWidth="1.6" />
+          <path d="M22 73 L50 94 L78 73" fill="none" stroke={accent} strokeWidth="2.8" strokeLinecap="round" />
+          <circle cx="82" cy="24" r="5" fill="#f472b6" opacity="0.8" />
+        </g>
+      )}
+      {outfit === 'solar_corsair' && (
+        <g>
+          {/* Gilded admiral epaulettes & high brass buckle */}
+          <path d="M10 100 L20 72 L38 78 L34 100 Z" fill={primary} fillOpacity="0.9" stroke="#fbbf24" strokeWidth="1.8" />
+          <path d="M90 100 L80 72 L62 78 L66 100 Z" fill={primary} fillOpacity="0.9" stroke="#fbbf24" strokeWidth="1.8" />
+          <rect x="14" y="69" width="16" height="5" rx="2" fill="#fbbf24" stroke="#07101c" strokeWidth="1" />
+          <rect x="70" y="69" width="16" height="5" rx="2" fill="#fbbf24" stroke="#07101c" strokeWidth="1" />
+          <path d="M42 84 L50 77 L58 84 L50 91 Z" fill="#fde047" />
+        </g>
+      )}
+      {outfit === 'celestial_seraph' && (
+        <g>
+          {/* Radiant seraph winged shoulders & luminous crest */}
+          <path d="M4 100 L14 66 L36 77 L32 100 Z" fill={primary} fillOpacity="0.86" stroke="#fde047" strokeWidth="1.8" />
+          <path d="M96 100 L86 66 L64 77 L68 100 Z" fill={primary} fillOpacity="0.86" stroke="#fde047" strokeWidth="1.8" />
+          <path d="M12 68 L28 77 M88 68 L72 77" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
+          <polygon points="50,74 53,82 61,84 53,87 50,95 47,87 39,84 47,82" fill="#fde047" stroke="#07101c" strokeWidth="1" />
+        </g>
+      )}
+      {outfit === 'crimson_valkyrie' && (
+        <g>
+          {/* Twin crimson winged pauldrons with rose-gold chevron core */}
+          <path d="M2 100 L10 64 L36 76 L31 100 Z" fill="#9f1239" fillOpacity="0.92" stroke="#fb7185" strokeWidth="1.8" />
+          <path d="M98 100 L90 64 L64 76 L69 100 Z" fill="#9f1239" fillOpacity="0.92" stroke="#fb7185" strokeWidth="1.8" />
+          <path d="M14 70 L32 79 M86 70 L68 79" stroke="#fde047" strokeWidth="2.2" strokeLinecap="round" />
+          <polygon points="50,76 58,86 50,96 42,86" fill="#f43f5e" stroke="#fde047" strokeWidth="1.4" />
+        </g>
+      )}
+      {outfit === 'phantom_ace' && (
+        <g>
+          {/* Midnight violet stealth cowl & glowing cyan edge circuitry */}
+          <path d="M4 100 L15 68 L36 78 L34 100 Z" fill="#1e1b4b" fillOpacity="0.94" stroke="#22d3ee" strokeWidth="1.8" />
+          <path d="M96 100 L85 68 L64 78 L66 100 Z" fill="#1e1b4b" fillOpacity="0.94" stroke="#22d3ee" strokeWidth="1.8" />
+          <path d="M20 75 L34 94 M80 75 L66 94" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" />
+          <polygon points="50,78 55,85 50,93 45,85" fill="#22d3ee" stroke="#07101c" strokeWidth="1.2" />
+        </g>
+      )}
     </svg>
   );
 }

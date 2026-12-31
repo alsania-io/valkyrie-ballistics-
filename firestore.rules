@@ -36,6 +36,84 @@ service cloud.firestore {
       return tier is string && tier in ['Bronze', 'Silver', 'Gold', 'Emerald', 'Valkyrie'];
     }
 
+    function isValidPlaystyle(style) {
+      return style is string && style in [
+        'Artillery Ace',
+        'Grapple Diver',
+        'Tunnel Raider',
+        'Precision Sniper',
+        'Support Strategist'
+      ];
+    }
+
+    function isValidWeaponId(w) {
+      return w is string && w in [
+        'bazooka',
+        'grenade',
+        'cluster',
+        'sniper',
+        'airstrike',
+        'jetpack',
+        'diva_bomb',
+        'homing_missile',
+        'ninja_rope',
+        'blowtorch'
+      ];
+    }
+
+    function isValidMapId(m) {
+      return m is string && m in ['skyport', 'viaduct', 'citadel', 'reactor', 'sakura'];
+    }
+
+    function isValidAvatarUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 28000
+        && (
+          url.matches('^/src/assets/images/[a-zA-Z0-9_.-]+\\.(jpg|png|webp)$')
+          || url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+          || (url.size() <= 512 && url.matches('^https://[^\\s"<>]+$'))
+        );
+    }
+
+    function isValidConsumables(c) {
+      return c is map
+        && c.keys().hasOnly(['shield_generator', 'teleport_beacon', 'multi_cluster_airstrike'])
+        && (!('shield_generator' in c) || (c.shield_generator is number && c.shield_generator >= 0 && c.shield_generator <= 99))
+        && (!('teleport_beacon' in c) || (c.teleport_beacon is number && c.teleport_beacon >= 0 && c.teleport_beacon <= 99))
+        && (!('multi_cluster_airstrike' in c) || (c.multi_cluster_airstrike is number && c.multi_cluster_airstrike >= 0 && c.multi_cluster_airstrike <= 99));
+    }
+
+    function isValidShowcaseHeroine(h) {
+      return h is map
+        && h.keys().hasAll(['id', 'slotIndex', 'name', 'archetype', 'outfit', 'primaryColor', 'accentColor', 'hairColor', 'skinTone', 'voiceStyle', 'portraitUrl'])
+        && h.keys().hasOnly(['id', 'slotIndex', 'name', 'archetype', 'outfit', 'primaryColor', 'accentColor', 'hairColor', 'skinTone', 'voiceStyle', 'portraitUrl'])
+        && h.id is string && h.id.size() >= 1 && h.id.size() <= 32
+        && h.slotIndex is number && h.slotIndex >= 0 && h.slotIndex <= 3
+        && h.name is string && h.name.size() >= 1 && h.name.size() <= 24
+        && h.archetype is string && h.archetype.size() >= 1 && h.archetype.size() <= 24
+        && h.outfit is string && h.outfit.size() >= 1 && h.outfit.size() <= 24
+        && h.primaryColor is string && h.primaryColor.size() <= 16
+        && h.accentColor is string && h.accentColor.size() <= 16
+        && h.hairColor is string && h.hairColor.size() <= 16
+        && h.skinTone is string && h.skinTone.size() <= 16
+        && h.voiceStyle is string && h.voiceStyle.size() >= 1 && h.voiceStyle.size() <= 24
+        && h.portraitUrl is string && h.portraitUrl.size() <= 160;
+    }
+
+    function isValidQuestState(q) {
+      return q is map
+        && q.keys().hasAll(['dailyDate', 'dailyProgress', 'dailyClaimed', 'bountyProgress', 'bountyClaimed'])
+        && q.keys().hasOnly(['dailyDate', 'dailyProgress', 'dailyClaimed', 'bountyProgress', 'bountyClaimed'])
+        && q.dailyDate is string && q.dailyDate.size() >= 8 && q.dailyDate.size() <= 16
+        && q.dailyProgress is map && q.dailyProgress.size() <= 12
+        && q.dailyClaimed is list && q.dailyClaimed.size() <= 8
+        && (q.dailyClaimed.size() == 0 || (q.dailyClaimed[0] is string && q.dailyClaimed[0].size() <= 40))
+        && q.bountyProgress is map && q.bountyProgress.size() <= 12
+        && q.bountyClaimed is list && q.bountyClaimed.size() <= 12
+        && (q.bountyClaimed.size() == 0 || (q.bountyClaimed[0] is string && q.bountyClaimed[0].size() <= 40));
+    }
+
     function isValidProfile(data, userId) {
       return data.userId is string
         && data.userId == userId
@@ -69,6 +147,19 @@ service cloud.firestore {
         && data.claimedRewards is list
         && data.claimedRewards.size() <= 20
         && (data.claimedRewards.size() == 0 || (data.claimedRewards[0] is string && data.claimedRewards[0].size() <= 40))
+        && (!('tokens' in data) || (data.tokens is number && data.tokens >= 0 && data.tokens <= 1000000))
+        && (!('unlockedCharacters' in data) || (data.unlockedCharacters is list && data.unlockedCharacters.size() >= 1 && data.unlockedCharacters.size() <= 10 && data.unlockedCharacters[0] is string))
+        && (!('unlockedOutfits' in data) || (data.unlockedOutfits is list && data.unlockedOutfits.size() >= 1 && data.unlockedOutfits.size() <= 12 && data.unlockedOutfits[0] is string))
+        && (!('unlockedVoices' in data) || (data.unlockedVoices is list && data.unlockedVoices.size() >= 1 && data.unlockedVoices.size() <= 12 && data.unlockedVoices[0] is string))
+        && (!('consumables' in data) || isValidConsumables(data.consumables))
+        && (!('avatarUrl' in data) || isValidAvatarUrl(data.avatarUrl))
+        && (!('titleTag' in data) || (data.titleTag is string && data.titleTag.size() <= 40))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 180))
+        && (!('playstyle' in data) || isValidPlaystyle(data.playstyle))
+        && (!('favoriteWeapon' in data) || isValidWeaponId(data.favoriteWeapon))
+        && (!('favoriteMap' in data) || isValidMapId(data.favoriteMap))
+        && (!('featuredHeroineIndex' in data) || (data.featuredHeroineIndex is number && data.featuredHeroineIndex >= 0 && data.featuredHeroineIndex <= 3))
+        && (!('quests' in data) || isValidQuestState(data.quests))
         && data.squad is list
         && data.squad.size() >= 1
         && data.squad.size() <= 4
@@ -100,10 +191,22 @@ service cloud.firestore {
         && data.damageDealt is number
         && data.damageDealt >= 0
         && data.damageDealt <= 50000000
+        && (!('matchesPlayed' in data) || (data.matchesPlayed is number && data.matchesPlayed >= 0 && data.matchesPlayed <= 200000))
         && isValidTier(data.tier)
         && data.favoriteAgent is string
         && data.favoriteAgent.size() >= 1
         && data.favoriteAgent.size() <= 24
+        && (!('avatarUrl' in data) || isValidAvatarUrl(data.avatarUrl))
+        && (!('titleTag' in data) || (data.titleTag is string && data.titleTag.size() <= 40))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 180))
+        && (!('playstyle' in data) || isValidPlaystyle(data.playstyle))
+        && (!('favoriteWeapon' in data) || isValidWeaponId(data.favoriteWeapon))
+        && (!('favoriteMap' in data) || isValidMapId(data.favoriteMap))
+        && (!('featuredHeroine' in data) || isValidShowcaseHeroine(data.featuredHeroine))
+        && (!('unlockedCharacters' in data) || (data.unlockedCharacters is list && data.unlockedCharacters.size() >= 1 && data.unlockedCharacters.size() <= 10 && data.unlockedCharacters[0] is string))
+        && (!('unlockedOutfits' in data) || (data.unlockedOutfits is list && data.unlockedOutfits.size() >= 1 && data.unlockedOutfits.size() <= 12 && data.unlockedOutfits[0] is string))
+        && (!('unlockedVoices' in data) || (data.unlockedVoices is list && data.unlockedVoices.size() >= 1 && data.unlockedVoices.size() <= 12 && data.unlockedVoices[0] is string))
+        && (!('consumableTotal' in data) || (data.consumableTotal is number && data.consumableTotal >= 0 && data.consumableTotal <= 300))
         && data.updatedAt is timestamp;
     }
 
@@ -116,8 +219,7 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && data.mode is string
         && data.mode in ['solo_ai', 'online_ranked', 'online_casual', 'local_versus']
-        && data.mapId is string
-        && data.mapId in ['skyport', 'viaduct', 'citadel']
+        && isValidMapId(data.mapId)
         && data.won is bool
         && data.damageDealt is number
         && data.damageDealt >= 0
@@ -135,8 +237,8 @@ service cloud.firestore {
       allow create: if isValidId(userId)
         && isVerified()
         && isOwner(userId)
-        && incoming().keys().hasAll(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'squad', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'squad', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasAll(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'tokens', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumables', 'squad', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'claimedRewards', 'tokens', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumables', 'avatarUrl', 'titleTag', 'bio', 'playstyle', 'favoriteWeapon', 'favoriteMap', 'featuredHeroineIndex', 'quests', 'squad', 'createdAt', 'updatedAt'])
         && isValidProfile(incoming(), userId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -144,7 +246,11 @@ service cloud.firestore {
         && incoming().wins == 0
         && incoming().losses == 0
         && incoming().matchesPlayed == 0
-        && incoming().damageDealt == 0;
+        && incoming().damageDealt == 0
+        && incoming().tokens == 250
+        && incoming().unlockedCharacters.size() == 1
+        && incoming().unlockedOutfits.size() == 1
+        && incoming().unlockedVoices.size() == 1;
       allow update: if isValidId(userId)
         && isVerified()
         && isOwner(userId)
@@ -156,19 +262,70 @@ service cloud.firestore {
         && (
           // Action: customize squad or callsign
           incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'squad', 'favoriteAgent', 'updatedAt'])
-          // Action: claim season reward
+          // Action: edit player profile picture, display name, bio, tagline, playstyle, and showcase preferences
+          || incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'avatarUrl', 'titleTag', 'bio', 'playstyle', 'favoriteWeapon', 'favoriteMap', 'featuredHeroineIndex', 'favoriteAgent', 'updatedAt'])
+          // Action: claim season reward (grants tokens, seasonal outfits, and/or tactical consumables)
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['claimedRewards', 'updatedAt'])
-            && incoming().claimedRewards.size() >= existing().claimedRewards.size()
+            incoming().diff(existing()).affectedKeys().hasOnly(['claimedRewards', 'tokens', 'unlockedOutfits', 'consumables', 'updatedAt'])
+            && incoming().claimedRewards.size() > existing().claimedRewards.size()
+            && incoming().tokens >= existing().tokens
+            && incoming().tokens <= existing().tokens + 800
+            && incoming().unlockedOutfits.size() >= existing().unlockedOutfits.size()
+            && incoming().unlockedOutfits.size() <= 12
+            && isValidConsumables(incoming().consumables)
           )
-          // Action: record match outcome
+          // Action: unlock collectible or buy consumable tactical item using tokens
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['tokens', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumables', 'updatedAt'])
+            && incoming().tokens >= 0
+            && (!('tokens' in existing()) || incoming().tokens <= existing().tokens)
+          )
+          // Action: deploy / consume tactical item during match
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['consumables', 'updatedAt'])
+            && isValidConsumables(incoming().consumables)
+          )
+          // Action: sync combat quest and mission bounty progress
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['quests', 'updatedAt'])
+            && isValidQuestState(incoming().quests)
+          )
+          // Action: claim daily combat quest or mission bounty reward
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['quests', 'tokens', 'unlockedOutfits', 'consumables', 'updatedAt'])
+            && isValidQuestState(incoming().quests)
+            && incoming().tokens >= existing().tokens
+            && incoming().tokens <= existing().tokens + 600
+            && incoming().unlockedOutfits.size() >= existing().unlockedOutfits.size()
+            && incoming().unlockedOutfits.size() <= 12
+            && isValidConsumables(incoming().consumables)
+          )
+          // Action: hydrate starter inventory, profile fields, or quests on legacy profile
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['tokens', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumables', 'avatarUrl', 'titleTag', 'bio', 'playstyle', 'favoriteWeapon', 'favoriteMap', 'featuredHeroineIndex', 'matchesPlayed', 'quests', 'updatedAt'])
+            && (
+              !('tokens' in existing())
+              || !('consumables' in existing())
+              || !('bio' in existing())
+              || !('playstyle' in existing())
+              || !('avatarUrl' in existing())
+              || !('matchesPlayed' in existing())
+              || !('quests' in existing())
+              || !(existing().quests is map)
+              || !('dailyDate' in existing().quests)
+              || existing().quests.dailyDate != incoming().quests.dailyDate
+            )
+            && incoming().tokens == (!('tokens' in existing()) || !(existing().tokens is number) ? 250 : existing().tokens)
+          )
+          // Action: record match outcome + token reward / wager settlement
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'tokens', 'updatedAt'])
             && incoming().matchesPlayed == existing().matchesPlayed + 1
             && incoming().rating >= existing().rating - 80
             && incoming().rating <= existing().rating + 80
             && incoming().damageDealt >= existing().damageDealt
             && incoming().damageDealt <= existing().damageDealt + 50000
+            && (!('tokens' in existing()) || (incoming().tokens >= existing().tokens - 1000 && incoming().tokens <= existing().tokens + 2000))
           )
         );
 
@@ -188,7 +345,7 @@ service cloud.firestore {
       }
     }
 
-    // Public global seasonal leaderboard (strictly non-PII)
+    // Public global seasonal leaderboard & player asset showcase (strictly non-PII)
     match /leaderboard/{userId} {
       allow get: if isValidId(userId) && (resource == null || existing().seasonId == 's1');
       allow list: if resource.data.seasonId == 's1';
@@ -197,10 +354,16 @@ service cloud.firestore {
         && isOwner(userId)
         && existsAfter(/databases/$(database)/documents/profiles/$(userId))
         && incoming().keys().hasAll(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
-        && incoming().keys().hasOnly(['userId', 'callsign', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'callsign', 'avatarUrl', 'seasonId', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'titleTag', 'bio', 'playstyle', 'favoriteWeapon', 'favoriteMap', 'featuredHeroine', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumableTotal', 'updatedAt'])
         && isValidLeaderboardEntry(incoming(), userId)
         && incoming().updatedAt == request.time
-        && incoming().rating == 1000;
+        && (
+          incoming().rating == 1000
+          || (
+            exists(/databases/$(database)/documents/profiles/$(userId))
+            && incoming().rating == get(/databases/$(database)/documents/profiles/$(userId)).data.rating
+          )
+        );
       allow update: if isValidId(userId)
         && isVerified()
         && isOwner(userId)
@@ -209,9 +372,11 @@ service cloud.firestore {
         && incoming().seasonId == existing().seasonId
         && incoming().updatedAt == request.time
         && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'favoriteAgent', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'favoriteAgent', 'featuredHeroine', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'avatarUrl', 'favoriteAgent', 'titleTag', 'bio', 'playstyle', 'favoriteWeapon', 'favoriteMap', 'featuredHeroine', 'unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumableTotal', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['unlockedCharacters', 'unlockedOutfits', 'unlockedVoices', 'consumableTotal', 'updatedAt'])
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'rating', 'wins', 'losses', 'damageDealt', 'tier', 'favoriteAgent', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'rating', 'wins', 'losses', 'damageDealt', 'matchesPlayed', 'tier', 'favoriteAgent', 'updatedAt'])
             && incoming().rating >= existing().rating - 80
             && incoming().rating <= existing().rating + 80
             && incoming().damageDealt >= existing().damageDealt

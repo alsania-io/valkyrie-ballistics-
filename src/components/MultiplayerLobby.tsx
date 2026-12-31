@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Copy, Plus, RefreshCw, Users, X } from 'lucide-react';
-import { MAPS } from '../shared/catalog';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Coins, Copy, Plus, RefreshCw, Users, X, Zap } from 'lucide-react';
+import { BET_TIERS, MAPS } from '../shared/catalog';
 import type { MapId, RoomStatePayload, RoomSummary, SquadMemberConfig } from '../shared/types';
 import { mpClient } from '../net/multiplayer';
 import { HeroineAvatar } from './HeroineAvatar';
@@ -8,8 +8,11 @@ import { HeroineAvatar } from './HeroineAvatar';
 interface MultiplayerLobbyProps {
   callsign: string;
   squad: SquadMemberConfig[];
+  tokens: number;
   selectedMap: MapId;
   squadSize: number;
+  autoQuickMatch?: boolean;
+  onClearAutoQuickMatch?: () => void;
   onStartOnlineMatch: (state: RoomStatePayload, mySlot: 0 | 1) => void;
   onClose: () => void;
 }
@@ -17,8 +20,11 @@ interface MultiplayerLobbyProps {
 export function MultiplayerLobby({
   callsign,
   squad,
+  tokens,
   selectedMap,
   squadSize,
+  autoQuickMatch,
+  onClearAutoQuickMatch,
   onStartOnlineMatch,
   onClose,
 }: MultiplayerLobbyProps) {
@@ -32,12 +38,30 @@ export function MultiplayerLobby({
   const [ranked, setRanked] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const quickMatchDispatchedRef = useRef(false);
+
+  const triggerQuickMatch = useCallback(() => {
+    setErrorMsg(null);
+    mpClient.quickMatch({
+      callsign,
+      mapId,
+      squadSize: size,
+      ranked,
+      tokens,
+      squad,
+    });
+  }, [callsign, mapId, size, ranked, tokens, squad]);
 
   useEffect(() => {
     mpClient.connect();
     const unsubs = [
       mpClient.on('connected', (data) => {
         setRooms(data.rooms || []);
+        if (autoQuickMatch && !quickMatchDispatchedRef.current) {
+          quickMatchDispatchedRef.current = true;
+          triggerQuickMatch();
+          onClearAutoQuickMatch?.();
+        }
       }),
       mpClient.on('room:list', (list) => {
         setRooms(list || []);
@@ -60,10 +84,15 @@ export function MultiplayerLobby({
       }),
     ];
     mpClient.requestRooms();
+    if (autoQuickMatch && mpClient.connected && !quickMatchDispatchedRef.current) {
+      quickMatchDispatchedRef.current = true;
+      triggerQuickMatch();
+      onClearAutoQuickMatch?.();
+    }
     return () => {
       for (const u of unsubs) u();
     };
-  }, [onStartOnlineMatch]);
+  }, [onStartOnlineMatch, autoQuickMatch, onClearAutoQuickMatch, triggerQuickMatch]);
 
   const handleCreate = () => {
     setErrorMsg(null);
@@ -73,6 +102,7 @@ export function MultiplayerLobby({
       mapId,
       squadSize: size,
       ranked,
+      tokens,
       squad,
     });
   };
@@ -81,7 +111,7 @@ export function MultiplayerLobby({
     const clean = code.trim().toUpperCase();
     if (!clean) return;
     setErrorMsg(null);
-    mpClient.joinRoom({ roomCode: clean, callsign, squad });
+    mpClient.joinRoom({ roomCode: clean, callsign, tokens, squad });
   };
 
   const handleLeaveRoom = () => {
@@ -168,6 +198,13 @@ export function MultiplayerLobby({
                 </button>
               </div>
 
+              {!opponent && me?.ready && activeRoom.name.startsWith('Quick Match') && (
+                <div className="px-4 py-2.5 rounded-lg bg-amber-500/12 border border-amber-400/45 text-xs text-amber-100 flex items-center justify-between gap-3">
+                  <span>Searching for a challenger… The next Quick Match player will auto-launch this duel.</span>
+                  <span className="font-[var(--font-mono)] text-amber-300 font-bold shrink-0">AUTO-READY</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[0, 1].map((slot) => {
                   const member = activeRoom.members.find((m) => m.slot === slot);
@@ -192,8 +229,13 @@ export function MultiplayerLobby({
                       </div>
                       {member ? (
                         <>
-                          <div className="mt-1 font-[var(--font-display)] text-lg font-bold text-white">
-                            {member.callsign}
+                          <div className="mt-1 flex items-baseline justify-between gap-2">
+                            <span className="font-[var(--font-display)] text-lg font-bold text-white truncate">
+                              {member.callsign}
+                            </span>
+                            <span className="font-[var(--font-mono)] text-xs font-bold text-amber-300 tabular-nums shrink-0">
+                              {member.tokens} TKN
+                            </span>
                           </div>
                           <div className="mt-3 flex items-center gap-2">
                             {member.squad.slice(0, activeRoom.squadSize).map((sq) => (
@@ -209,6 +251,82 @@ export function MultiplayerLobby({
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Mutual Winner-Takes-All Wager Negotiation Panel */}
+              <div className="p-4 rounded-xl bg-[#081322] border border-amber-400/35 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
+                    <Coins className="w-4 h-4 text-amber-300" />
+                    <span>Winner-Takes-All Token Bet</span>
+                  </div>
+                  <div className="font-[var(--font-mono)] text-xs font-bold text-white tabular-nums">
+                    {activeRoom.agreedBet > 0
+                      ? `Locked Pot: ${activeRoom.agreedBet * 2} TKN (${activeRoom.agreedBet} each)`
+                      : 'No active wager'}
+                  </div>
+                </div>
+
+                {activeRoom.betProposal && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-amber-500/12 border border-amber-400/50">
+                    <div className="text-xs text-amber-100">
+                      <span className="font-bold">
+                        {activeRoom.members.find((m) => m.slot === activeRoom.betProposal?.proposedBy)?.callsign || 'Opponent'}
+                      </span>{' '}
+                      proposed a <span className="font-[var(--font-mono)] font-bold text-white">{activeRoom.betProposal.amount} TKN</span> bet
+                      {activeRoom.betProposal.amount > 0 ? ` (Pot: ${activeRoom.betProposal.amount * 2} TKN)` : ' (Friendly match)'}.
+                    </div>
+                    {mySlot !== null && !activeRoom.betProposal.acceptedBy.includes(mySlot) ? (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => mpClient.acceptBet()}
+                          className="h-9 px-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#07101c] text-xs font-bold cursor-pointer"
+                        >
+                          Accept Bet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mpClient.declineBet()}
+                          className="h-9 px-3.5 rounded-lg border border-slate-600 text-slate-200 hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-amber-300">
+                        Waiting for opponent to agree…
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-slate-400 mr-1">Propose stake:</span>
+                  {BET_TIERS.map((amt) => {
+                    const maxAllowed = opponent ? Math.min(tokens, opponent.tokens) : tokens;
+                    const disabled = amt > maxAllowed;
+                    const isAgreed = activeRoom.agreedBet === amt && !activeRoom.betProposal;
+                    return (
+                      <button
+                        key={amt}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          setErrorMsg(null);
+                          mpClient.proposeBet(amt);
+                        }}
+                        className={`h-8 px-3 rounded-md font-[var(--font-mono)] text-xs font-bold border transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed tabular-nums ${
+                          isAgreed
+                            ? 'bg-amber-400 text-[#07101c] border-amber-300'
+                            : 'bg-[#0c192b] border-slate-600 text-slate-200 hover:border-amber-400'
+                        }`}
+                      >
+                        {amt === 0 ? 'No Bet' : `${amt} TKN`}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -237,7 +355,25 @@ export function MultiplayerLobby({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-400/40">
+                <div>
+                  <div className="text-sm font-bold text-white">One-Tap Quick Match</div>
+                  <div className="text-xs text-slate-300">
+                    Instantly join an open room or host an auto-ready duel with your selected arena and squad.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={triggerQuickMatch}
+                  className="h-10 px-5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#07101c] font-[var(--font-display)] font-extrabold text-sm flex items-center gap-2 cursor-pointer shrink-0"
+                >
+                  <Zap className="w-4 h-4 fill-current" />
+                  <span>Quick Match Now</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
               {/* Create Room */}
               <div className="md:col-span-5 space-y-4">
                 <h3 className="text-sm font-bold text-white">Create Match</h3>
@@ -272,6 +408,7 @@ export function MultiplayerLobby({
                       onChange={(e) => setSize(Number(e.target.value))}
                       className="mt-1 w-full h-10 px-2.5 rounded-lg bg-[#07101c] border border-slate-600 text-white text-sm"
                     >
+                      <option value={1}>1 vs 1</option>
                       <option value={2}>2 vs 2</option>
                       <option value={3}>3 vs 3</option>
                       <option value={4}>4 vs 4</option>
@@ -343,6 +480,7 @@ export function MultiplayerLobby({
                           <div className="text-sm font-semibold text-white truncate">{r.name}</div>
                           <div className="text-[11px] text-slate-400">
                             {r.hostCallsign} · {r.squadSize}v{r.squadSize} · {MAPS.find((m) => m.id === r.mapId)?.name} · {r.ranked ? 'Ranked' : 'Casual'}
+                            {r.agreedBet > 0 ? ` · Pot ${r.agreedBet * 2} TKN` : ''}
                           </div>
                         </div>
                         <button
@@ -357,6 +495,7 @@ export function MultiplayerLobby({
                     ))
                   )}
                 </div>
+              </div>
               </div>
             </div>
           )}

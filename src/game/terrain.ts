@@ -121,6 +121,61 @@ export class DestructibleTerrain {
       sctx.beginPath();
       sctx.roundRect(725, 290, 150, 32, 12);
       sctx.fill();
+    } else if (mapId === 'reactor') {
+      // Crimson Reactor: Heavy volcanic foundry decks + twin heat shields + central core dome
+      const p1 = rng() * Math.PI * 2;
+      const drawReactorDeck = (cx: number, topY: number, halfW: number, depth: number) => {
+        sctx.beginPath();
+        sctx.moveTo(cx - halfW, topY + 24);
+        for (let x = -halfW; x <= halfW; x += 12) {
+          const n = x / halfW;
+          const step = Math.abs(n) > 0.65 ? 24 : 0;
+          const jitter = Math.sin(x * 0.04 + p1) * 8;
+          sctx.lineTo(cx + x, topY + step + jitter);
+        }
+        sctx.lineTo(cx + halfW * 0.78, topY + depth);
+        sctx.lineTo(cx - halfW * 0.78, topY + depth);
+        sctx.closePath();
+        sctx.fill();
+      };
+      drawReactorDeck(255, 420, 210, 320);
+      drawReactorDeck(1345, 420, 210, 320);
+      drawReactorDeck(800, 485, 265, 260);
+      // Overhead reactor gantry beams & central shield arc
+      sctx.beginPath();
+      sctx.roundRect(625, 315, 350, 36, 10);
+      sctx.roundRect(210, 240, 175, 28, 8);
+      sctx.roundRect(1215, 240, 175, 28, 8);
+      sctx.fill();
+      sctx.fillRect(450, 455, 110, 22);
+      sctx.fillRect(1040, 455, 110, 22);
+    } else if (mapId === 'sakura') {
+      // Neon Pagoda: Stepped sanctuary spires & arched blossom bridges
+      const p = rng() * Math.PI * 2;
+      const drawSpire = (cx: number, topY: number, wSpan: number) => {
+        sctx.beginPath();
+        sctx.moveTo(cx - wSpan * 0.5, h);
+        sctx.lineTo(cx - wSpan * 0.45, topY + 26);
+        for (let x = -wSpan * 0.45; x <= wSpan * 0.45; x += 12) {
+          const ridge = Math.sin(x * 0.03 + p) * 10;
+          sctx.lineTo(cx + x, topY + ridge);
+        }
+        sctx.lineTo(cx + wSpan * 0.5, h);
+        sctx.closePath();
+        sctx.fill();
+      };
+      drawSpire(240, 435, 380);
+      drawSpire(800, 370, 410);
+      drawSpire(1360, 435, 380);
+      // Tiered pagoda eaves overhead (great for Ninja Rope grapple)
+      sctx.beginPath();
+      sctx.roundRect(145, 265, 210, 24, 10);
+      sctx.roundRect(675, 215, 250, 26, 10);
+      sctx.roundRect(1245, 265, 210, 24, 10);
+      sctx.fill();
+      // Connecting arched sanctuary bridges
+      sctx.fillRect(410, 465, 195, 22);
+      sctx.fillRect(995, 465, 195, 22);
     } else {
       // Aurora Citadel: Twin high monoliths + central suspended platform + bunkers
       const p = rng() * Math.PI * 2;

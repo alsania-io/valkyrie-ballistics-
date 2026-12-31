@@ -1,28 +1,40 @@
 import { useEffect, useState } from 'react';
-import { LogIn, LogOut, Play, Shield, Trophy, Users, Volume2, VolumeX } from 'lucide-react';
-import { HERO_BACKDROP_URL, MAPS, SEASON_NAME } from '../shared/catalog';
+import { Coins, Crosshair, Film, LogIn, LogOut, Play, Shield, ShoppingBag, Trophy, User, Users, Volume2, VolumeX, Zap } from 'lucide-react';
+import { BET_TIERS, HERO_BACKDROP_URL, MAPS, SEASON_NAME } from '../shared/catalog';
 import type { AiDifficulty, MapId, RankTier, SquadMemberConfig } from '../shared/types';
 import { HeroineAvatar } from './HeroineAvatar';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface TitleScreenProps {
   callsign: string;
+  avatarUrl: string;
   rating: number;
   tier: RankTier;
+  tokens: number;
   squad: SquadMemberConfig[];
   selectedMap: MapId;
   squadSize: number;
   difficulty: AiDifficulty;
+  aiBetStake: number;
   isSignedIn: boolean;
   isMuted: boolean;
   authBusy: boolean;
+  replayCount: number;
+  readyQuestCount: number;
   onSelectMap: (id: MapId) => void;
   onSelectSquadSize: (size: number) => void;
   onSelectDifficulty: (d: AiDifficulty) => void;
+  onSelectAiBetStake: (stake: number) => void;
   onQuickPlay: () => void;
+  onQuickMatch: () => void;
   onLocalVersus: () => void;
   onOpenMultiplayer: () => void;
   onOpenArmory: () => void;
+  onOpenShop: () => void;
+  onOpenQuests: () => void;
+  onOpenProfile: () => void;
   onOpenLeaderboard: () => void;
+  onOpenReplays: () => void;
   onToggleMute: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -30,23 +42,34 @@ interface TitleScreenProps {
 
 export function TitleScreen({
   callsign,
+  avatarUrl,
   rating,
   tier,
+  tokens,
   squad,
   selectedMap,
   squadSize,
   difficulty,
+  aiBetStake,
   isSignedIn,
   isMuted,
   authBusy,
+  replayCount,
+  readyQuestCount,
   onSelectMap,
   onSelectSquadSize,
   onSelectDifficulty,
+  onSelectAiBetStake,
   onQuickPlay,
+  onQuickMatch,
   onLocalVersus,
   onOpenMultiplayer,
   onOpenArmory,
+  onOpenShop,
+  onOpenQuests,
+  onOpenProfile,
   onOpenLeaderboard,
+  onOpenReplays,
   onToggleMute,
   onSignIn,
   onSignOut,
@@ -94,6 +117,22 @@ export function TitleScreen({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={onOpenProfile}
+            className="h-10 pl-1.5 pr-3 rounded-lg bg-[#0a1728]/85 border border-slate-600/50 hover:border-emerald-400/70 text-slate-100 hover:text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <PlayerAvatar src={avatarUrl} alt={callsign} size="xs" />
+            <span className="max-w-[110px] truncate">{callsign}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenShop}
+            className="h-10 px-3 rounded-lg bg-[#0a1728]/85 border border-amber-400/45 hover:border-amber-300 text-amber-200 font-[var(--font-mono)] text-xs sm:text-sm font-bold flex items-center gap-1.5 tabular-nums cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Coins className="w-4 h-4 text-amber-300" />
+            <span>{tokens}</span>
+          </button>
+          <button
+            type="button"
             onClick={onToggleMute}
             aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
             className="h-10 w-10 flex items-center justify-center rounded-lg bg-[#0a1728]/80 border border-slate-600/40 text-slate-200 hover:border-emerald-400/70 hover:text-emerald-300 transition-colors cursor-pointer"
@@ -107,7 +146,7 @@ export function TitleScreen({
               onClick={onSignOut}
               className="h-10 px-3.5 rounded-lg bg-[#0a1728]/80 border border-slate-600/40 text-xs sm:text-sm font-medium text-slate-200 hover:border-rose-400/70 flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span className="max-w-[110px] truncate">{callsign}</span>
+              <span>Sign Out</span>
               <LogOut className="w-3.5 h-3.5 text-slate-400" />
             </button>
           ) : (
@@ -194,7 +233,7 @@ export function TitleScreen({
           </div>
 
           <div className="inline-flex items-center p-1 rounded-lg bg-[#081322]/85 border border-slate-700/60">
-            {[2, 3, 4].map((sz) => (
+            {[1, 2, 3, 4].map((sz) => (
               <button
                 key={sz}
                 type="button"
@@ -226,6 +265,28 @@ export function TitleScreen({
               </button>
             ))}
           </div>
+
+          <div className="inline-flex items-center p-1 rounded-lg bg-[#081322]/85 border border-amber-400/35">
+            <Coins className="w-3.5 h-3.5 text-amber-300 mx-1.5 shrink-0" />
+            {BET_TIERS.map((amt) => {
+              const disabled = amt > tokens;
+              return (
+                <button
+                  key={amt}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onSelectAiBetStake(amt)}
+                  className={`px-2 py-1.5 text-[11px] font-[var(--font-mono)] font-bold rounded-md transition-colors tabular-nums whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                    aiBetStake === amt
+                      ? 'bg-amber-400 text-[#07101c]'
+                      : 'text-amber-100 hover:text-white'
+                  }`}
+                >
+                  {amt === 0 ? '0' : amt}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Primary CTA + clean navigation actions */}
@@ -233,10 +294,19 @@ export function TitleScreen({
           <button
             type="button"
             onClick={onQuickPlay}
-            className="min-h-[48px] px-8 py-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#05111d] font-[var(--font-display)] font-extrabold text-base tracking-wide flex items-center gap-2.5 shadow-[0_12px_30px_rgba(16,185,129,0.35)] transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[48px] px-7 py-3 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#05111d] font-[var(--font-display)] font-extrabold text-base tracking-wide flex items-center gap-2.5 shadow-[0_12px_30px_rgba(16,185,129,0.35)] transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Play vs AI</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onQuickMatch}
+            className="min-h-[48px] px-6 py-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#05111d] font-[var(--font-display)] font-extrabold text-sm tracking-wide flex items-center gap-2 shadow-[0_10px_24px_rgba(251,191,36,0.28)] transition-all hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Zap className="w-4 h-4 fill-current" />
+            <span>Quick Match</span>
           </button>
 
           <button
@@ -245,7 +315,7 @@ export function TitleScreen({
             className="min-h-[48px] px-5 py-3 rounded-lg bg-[#0b192c]/90 hover:bg-[#132944] border border-emerald-400/50 text-emerald-200 font-semibold text-sm flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Users className="w-4 h-4" />
-            <span>Online Multiplayer</span>
+            <span>Online Lobby</span>
           </button>
 
           <button
@@ -257,7 +327,39 @@ export function TitleScreen({
           </button>
         </div>
 
-        <div className="mt-3 flex items-center gap-5 text-sm font-medium">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 sm:gap-5 text-sm font-medium">
+          <button
+            type="button"
+            onClick={onOpenQuests}
+            className="text-emerald-200 hover:text-emerald-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Crosshair className="w-4 h-4" />
+            <span>Quests &amp; Bounties</span>
+            {readyQuestCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#07101c] text-[10px] font-extrabold tabular-nums">
+                {readyQuestCount}
+              </span>
+            )}
+          </button>
+          <span className="text-slate-500" aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="text-emerald-200 hover:text-emerald-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <User className="w-4 h-4" />
+            <span>Player Profile</span>
+          </button>
+          <span className="text-slate-500" aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenShop}
+            className="text-amber-200 hover:text-amber-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Collectibles Shop</span>
+          </button>
+          <span className="text-slate-500" aria-hidden="true">·</span>
           <button
             type="button"
             onClick={onOpenArmory}
@@ -274,6 +376,15 @@ export function TitleScreen({
           >
             <Trophy className="w-4 h-4" />
             <span>Rankings & Rewards</span>
+          </button>
+          <span className="text-slate-500" aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={onOpenReplays}
+            className="text-slate-200 hover:text-emerald-300 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+          >
+            <Film className="w-4 h-4" />
+            <span>Match Replays{replayCount > 0 ? ` (${replayCount})` : ''}</span>
           </button>
         </div>
       </div>
@@ -302,7 +413,7 @@ export function TitleScreen({
         </div>
 
         <p className="text-xs text-slate-300/80 text-center tracking-wide">
-          Drag to aim &amp; release · A/D Move · Space Charge · 1–7 Weapons · Tab Switch · Esc Pause
+          Drag to aim &amp; release · A/D Move · Space Charge · 1–0 Weapons · Tab Switch · Esc Pause
         </p>
       </div>
     </div>

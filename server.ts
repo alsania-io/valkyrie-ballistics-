@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import type {
+  BetProposal,
   EmotePayload,
   MapId,
   MoveSyncPayload,
@@ -13,9 +14,10 @@ import type {
   RoomSummary,
   ShotPayload,
   SquadMemberConfig,
+  TacticalDeployPayload,
   TurnEndPayload,
 } from './src/shared/types';
-import { MAX_WIND } from './src/shared/catalog';
+import { BET_TIERS, MAX_WIND } from './src/shared/catalog';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -43,6 +45,9 @@ interface RoomRecord {
   wind: number;
   turnSeq: number;
   createdAt: number;
+  agreedBet: number;
+  betProposal: BetProposal | null;
+  rematchVotes: Set<0 | 1>;
   slots: [
     (RoomMemberInfo & { clientId: string | null }) | null,
     (RoomMemberInfo & { clientId: string | null }) | null
@@ -52,7 +57,7 @@ interface RoomRecord {
 const rooms = new Map<string, RoomRecord>();
 const clients = new Map<string, ConnectedClient>();
 
-const VALID_MAPS = new Set<MapId>(['skyport', 'viaduct', 'citadel']);
+const VALID_MAPS = new Set<MapId>(['skyport', 'viaduct', 'citadel', 'reactor', 'sakura']);
 
 function makeId(len = 8): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -87,10 +92,19 @@ function sanitizeSquad(raw: unknown): SquadMemberConfig[] {
     id: sanitizeText(m?.id, `unit-${idx}`, 24),
     slotIndex: idx,
     name: sanitizeText(m?.name, `Agent ${idx + 1}`, 14),
-    archetype: ['nova', 'sienna', 'lyra', 'zara'].includes(m?.archetype)
+    archetype: ['nova', 'sienna', 'lyra', 'zara', 'kestrel', 'freya'].includes(m?.archetype)
       ? m.archetype
-      : (['nova', 'sienna', 'lyra', 'zara'][idx] as SquadMemberConfig['archetype']),
-    outfit: ['valkyrie', 'cyber_trench', 'aviator', 'aurora', 'obsidian'].includes(m?.outfit)
+      : (['nova', 'sienna', 'lyra', 'zara'][idx % 4] as SquadMemberConfig['archetype']),
+    outfit: [
+      'valkyrie',
+      'cyber_trench',
+      'aviator',
+      'aurora',
+      'obsidian',
+      'neon_kimono',
+      'solar_corsair',
+      'celestial_seraph',
+    ].includes(m?.outfit)
       ? m.outfit
       : 'valkyrie',
     primaryColor: typeof m?.primaryColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.primaryColor)
@@ -135,6 +149,8 @@ function serializeRoom(room: RoomRecord): RoomStatePayload {
     members,
     activeTeam: room.activeTeam,
     wind: room.wind,
+    agreedBet: room.agreedBet,
+    betProposal: room.betProposal,
   };
 }
 
@@ -161,6 +177,7 @@ function getRoomSummaries(): RoomSummary[] {
       ranked: room.ranked,
       playerCount: count,
       status: room.status === 'playing' ? 'playing' : 'waiting',
+      agreedBet: room.agreedBet,
     });
   }
   return list.slice(0, 30);
@@ -187,6 +204,9 @@ function detachClientFromRoom(client: ConnectedClient): void {
   if (entry && entry.clientId === client.id) {
     if (room.status === 'waiting') {
       room.slots[slotIdx] = null;
+      room.betProposal = null;
+      room.agreedBet = 0;
+      room.rematchVotes.clear();
       // Promote slot 1 to slot 0 if host left before start
       if (slotIdx === 0 && room.slots[1]) {
         room.slots[0] = { ...room.slots[1], slot: 0 };
@@ -197,6 +217,7 @@ function detachClientFromRoom(client: ConnectedClient): void {
     } else {
       entry.connected = false;
       entry.clientId = null;
+      room.rematchVotes.delete(slotIdx);
     }
   }
 
@@ -255,11 +276,12 @@ async function startServer() {
           detachClientFromRoom(client);
           const roomCode = makeRoomCode();
           const mapId: MapId = VALID_MAPS.has(p.mapId as MapId) ? (p.mapId as MapId) : 'skyport';
-          const squadSize = Math.min(4, Math.max(2, Number(p.squadSize) || 3));
+          const squadSize = Math.min(4, Math.max(1, Number(p.squadSize) || 3));
           const callsign = sanitizeText(p.callsign, 'Commander', 20);
           const name = sanitizeText(p.name, `${callsign}'s Match`, 28);
           const ranked = Boolean(p.ranked);
           const squad = sanitizeSquad(p.squad);
+          const tokens = Math.max(0, Math.min(1_000_000, Math.floor(Number(p.tokens) || 0)));
           client.callsign = callsign;
 
           const room: RoomRecord = {
@@ -274,12 +296,16 @@ async function startServer() {
             wind: randomWind(),
             turnSeq: 0,
             createdAt: Date.now(),
+            agreedBet: 0,
+            betProposal: null,
+            rematchVotes: new Set<0 | 1>(),
             slots: [
               {
                 slot: 0,
                 callsign,
-                ready: true,
+                ready: false,
                 connected: true,
+                tokens,
                 squad,
                 clientId: client.id,
               },
@@ -294,6 +320,101 @@ async function startServer() {
           break;
         }
 
+        case 'room:quickmatch': {
+          detachClientFromRoom(client);
+          const mapId: MapId = VALID_MAPS.has(p.mapId as MapId) ? (p.mapId as MapId) : 'skyport';
+          const squadSize = Math.min(4, Math.max(1, Number(p.squadSize) || 3));
+          const callsign = sanitizeText(p.callsign, 'Valkyrie', 20);
+          const ranked = p.ranked !== undefined ? Boolean(p.ranked) : true;
+          const squad = sanitizeSquad(p.squad);
+          const tokens = Math.max(0, Math.min(1_000_000, Math.floor(Number(p.tokens) || 0)));
+          client.callsign = callsign;
+
+          let candidate: RoomRecord | null = null;
+          for (const r of rooms.values()) {
+            if (
+              r.status === 'waiting' &&
+              r.slots[0]?.connected &&
+              (!r.slots[1] || !r.slots[1].connected)
+            ) {
+              if (r.ranked === ranked) {
+                candidate = r;
+                break;
+              }
+              if (!candidate) {
+                candidate = r;
+              }
+            }
+          }
+
+          if (candidate) {
+            candidate.slots[1] = {
+              slot: 1,
+              callsign,
+              ready: true,
+              connected: true,
+              tokens,
+              squad,
+              clientId: client.id,
+            };
+            candidate.agreedBet = 0;
+            candidate.betProposal = null;
+            candidate.rematchVotes.clear();
+            client.roomCode = candidate.roomCode;
+            client.slot = 1;
+
+            send(ws, 'room:joined', { slot: 1, state: serializeRoom(candidate) });
+            broadcastRoom(candidate, 'room:state', serializeRoom(candidate), client.id);
+
+            if (candidate.slots[0]?.ready && candidate.slots[1]?.ready) {
+              candidate.status = 'playing';
+              candidate.seed = Math.floor(Math.random() * 1_000_000);
+              candidate.activeTeam = 0;
+              candidate.wind = randomWind();
+              candidate.turnSeq = 1;
+              candidate.rematchVotes.clear();
+              broadcastRoom(candidate, 'room:start', serializeRoom(candidate));
+            }
+            broadcastRoomList();
+          } else {
+            const roomCode = makeRoomCode();
+            const room: RoomRecord = {
+              roomCode,
+              name: sanitizeText(`Quick Match - ${callsign}`, 'Quick Match', 28),
+              mapId,
+              squadSize,
+              ranked,
+              status: 'waiting',
+              seed: Math.floor(Math.random() * 1_000_000),
+              activeTeam: 0,
+              wind: randomWind(),
+              turnSeq: 0,
+              createdAt: Date.now(),
+              agreedBet: 0,
+              betProposal: null,
+              rematchVotes: new Set<0 | 1>(),
+              slots: [
+                {
+                  slot: 0,
+                  callsign,
+                  ready: true,
+                  connected: true,
+                  tokens,
+                  squad,
+                  clientId: client.id,
+                },
+                null,
+              ],
+            };
+            rooms.set(roomCode, room);
+            client.roomCode = roomCode;
+            client.slot = 0;
+            send(ws, 'room:joined', { slot: 0, state: serializeRoom(room) });
+            broadcastRoomList();
+          }
+          break;
+        }
+
         case 'room:join': {
           const code = sanitizeText(p.roomCode, '', 8).toUpperCase();
           const room = rooms.get(code);
@@ -305,6 +426,7 @@ async function startServer() {
 
           const callsign = sanitizeText(p.callsign, 'Challenger', 20);
           const squad = sanitizeSquad(p.squad);
+          const tokens = Math.max(0, Math.min(1_000_000, Math.floor(Number(p.tokens) || 0)));
           client.callsign = callsign;
 
           let targetSlot: 0 | 1 | null = null;
@@ -321,9 +443,15 @@ async function startServer() {
             callsign,
             ready: false,
             connected: true,
+            tokens,
             squad,
             clientId: client.id,
           };
+          if (room.status === 'waiting') {
+            room.agreedBet = 0;
+            room.betProposal = null;
+            room.rematchVotes.clear();
+          }
           client.roomCode = room.roomCode;
           client.slot = targetSlot;
 
@@ -333,13 +461,99 @@ async function startServer() {
           break;
         }
 
+        case 'room:bet_propose': {
+          if (!client.roomCode || client.slot === null) return;
+          const room = rooms.get(client.roomCode);
+          if (!room || room.status !== 'waiting') return;
+          const requested = Math.floor(Number(p.amount) || 0);
+          const allowed = (BET_TIERS as readonly number[]).includes(requested);
+          if (!allowed) {
+            send(ws, 'room:error', { message: 'Invalid wager tier.' });
+            return;
+          }
+          const me = room.slots[client.slot];
+          if (!me) return;
+          if (requested > me.tokens) {
+            send(ws, 'room:error', { message: `You need at least ${requested} tokens to propose that bet.` });
+            return;
+          }
+          const opponent = room.slots[client.slot === 0 ? 1 : 0];
+          if (opponent && requested > opponent.tokens) {
+            send(ws, 'room:error', {
+              message: `${opponent.callsign} only has ${opponent.tokens} tokens.`,
+            });
+            return;
+          }
+          if (requested === 0 && !opponent) {
+            room.agreedBet = 0;
+            room.betProposal = null;
+          } else {
+            room.betProposal = {
+              amount: requested,
+              proposedBy: client.slot,
+              acceptedBy: [client.slot],
+            };
+          }
+          if (room.slots[0]) room.slots[0].ready = false;
+          if (room.slots[1]) room.slots[1].ready = false;
+          broadcastRoom(room, 'room:state', serializeRoom(room));
+          broadcastRoomList();
+          break;
+        }
+
+        case 'room:bet_accept': {
+          if (!client.roomCode || client.slot === null) return;
+          const room = rooms.get(client.roomCode);
+          if (!room || room.status !== 'waiting' || !room.betProposal) return;
+          const proposal = room.betProposal;
+          const me = room.slots[client.slot];
+          const opp = room.slots[client.slot === 0 ? 1 : 0];
+          if (!me) return;
+          if (proposal.amount > me.tokens) {
+            send(ws, 'room:error', { message: `You need ${proposal.amount} tokens to accept this bet.` });
+            return;
+          }
+          if (opp && proposal.amount > opp.tokens) {
+            send(ws, 'room:error', { message: `${opp.callsign} no longer has enough tokens.` });
+            return;
+          }
+          if (!proposal.acceptedBy.includes(client.slot)) {
+            proposal.acceptedBy = [...proposal.acceptedBy, client.slot];
+          }
+          if (proposal.acceptedBy.includes(0) && proposal.acceptedBy.includes(1)) {
+            room.agreedBet = proposal.amount;
+            room.betProposal = null;
+          }
+          broadcastRoom(room, 'room:state', serializeRoom(room));
+          broadcastRoomList();
+          break;
+        }
+
+        case 'room:bet_decline': {
+          if (!client.roomCode || client.slot === null) return;
+          const room = rooms.get(client.roomCode);
+          if (!room || room.status !== 'waiting') return;
+          room.betProposal = null;
+          broadcastRoom(room, 'room:state', serializeRoom(room));
+          break;
+        }
+
         case 'room:ready': {
           if (!client.roomCode || client.slot === null) return;
           const room = rooms.get(client.roomCode);
           if (!room) return;
           const member = room.slots[client.slot];
           if (!member) return;
-          member.ready = Boolean(p.ready);
+          const wantReady = Boolean(p.ready);
+          if (wantReady && room.betProposal) {
+            send(ws, 'room:error', { message: 'Accept or decline the pending token bet before readying up.' });
+            return;
+          }
+          if (wantReady && room.agreedBet > member.tokens) {
+            send(ws, 'room:error', { message: `You need ${room.agreedBet} tokens to honor the agreed bet.` });
+            return;
+          }
+          member.ready = wantReady;
           broadcastRoom(room, 'room:state', serializeRoom(room));
 
           // Auto-start when both slots are occupied and ready
@@ -349,6 +563,28 @@ async function startServer() {
             room.activeTeam = 0;
             room.wind = randomWind();
             room.turnSeq = 1;
+            room.rematchVotes.clear();
+            broadcastRoom(room, 'room:start', serializeRoom(room));
+            broadcastRoomList();
+          }
+          break;
+        }
+
+        case 'room:rematch': {
+          if (!client.roomCode || client.slot === null) return;
+          const room = rooms.get(client.roomCode);
+          if (!room || !room.slots[0]?.connected || !room.slots[1]?.connected) return;
+          room.rematchVotes.add(client.slot);
+          broadcastRoom(room, 'room:rematch_state', {
+            votes: Array.from(room.rematchVotes),
+          });
+          if (room.rematchVotes.size >= 2) {
+            room.status = 'playing';
+            room.seed = Math.floor(Math.random() * 1_000_000);
+            room.activeTeam = 0;
+            room.wind = randomWind();
+            room.turnSeq = 1;
+            room.rematchVotes.clear();
             broadcastRoom(room, 'room:start', serializeRoom(room));
             broadcastRoomList();
           }
@@ -381,6 +617,10 @@ async function startServer() {
           if (!client.roomCode || client.slot === null) return;
           const room = rooms.get(client.roomCode);
           if (!room || room.status !== 'playing' || room.activeTeam !== client.slot) return;
+          const rawWind = Number(p.wind);
+          const safeWind = Number.isFinite(rawWind)
+            ? Math.max(-220, Math.min(220, Math.round(rawWind)))
+            : room.wind;
           const shot: ShotPayload = {
             turnSeq: room.turnSeq,
             team: client.slot,
@@ -393,9 +633,34 @@ async function startServer() {
             power: Math.max(0.08, Math.min(1, Number(p.power) || 0.5)),
             targetX: typeof p.targetX === 'number' ? p.targetX : undefined,
             targetY: typeof p.targetY === 'number' ? p.targetY : undefined,
-            wind: room.wind,
+            wind: safeWind,
           };
           broadcastRoom(room, 'turn:fire', shot);
+          break;
+        }
+
+        case 'turn:tactical': {
+          if (!client.roomCode || client.slot === null) return;
+          const room = rooms.get(client.roomCode);
+          if (!room || room.status !== 'playing' || room.activeTeam !== client.slot) return;
+          const rawItem = typeof p.itemId === 'string' ? p.itemId : '';
+          if (!['shield_generator', 'teleport_beacon', 'multi_cluster_airstrike'].includes(rawItem)) {
+            return;
+          }
+          const rawWind = Number(p.wind);
+          const safeWind = Number.isFinite(rawWind)
+            ? Math.max(-220, Math.min(220, Math.round(rawWind)))
+            : room.wind;
+          const payload: TacticalDeployPayload = {
+            turnSeq: room.turnSeq,
+            team: client.slot,
+            unitId: sanitizeText(p.unitId, '', 32),
+            itemId: rawItem as TacticalDeployPayload['itemId'],
+            targetX: typeof p.targetX === 'number' ? Math.max(0, Math.min(1600, p.targetX)) : undefined,
+            targetY: typeof p.targetY === 'number' ? Math.max(-200, Math.min(1000, p.targetY)) : undefined,
+            wind: safeWind,
+          };
+          broadcastRoom(room, 'turn:tactical', payload);
           break;
         }
 
